@@ -3,7 +3,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'LumaGallery_V0.1.0_B003_Source.zip'
+      - 'LumaGallery_V0.1.0_B004_Source.zip'
       - '.github/workflows/build-luma.yml'
   workflow_dispatch:
     inputs:
@@ -32,7 +32,7 @@ jobs:
       - name: Prepare source
         run: |
           mkdir -p "$RUNNER_TEMP/luma"
-          unzip -q LumaGallery_V0.1.0_B003_Source.zip -d "$RUNNER_TEMP/luma"
+          unzip -q LumaGallery_V0.1.0_B004_Source.zip -d "$RUNNER_TEMP/luma"
           test -f "$RUNNER_TEMP/luma/settings.gradle.kts"
           test -f "$RUNNER_TEMP/luma/app/src/main/AndroidManifest.xml"
           echo "LUMA_PROJECT=$RUNNER_TEMP/luma" >> "$GITHUB_ENV"
@@ -106,20 +106,20 @@ jobs:
           cd "$LUMA_PROJECT"
           gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug
           mkdir -p "$RUNNER_TEMP/output"
-          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B003.apk"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B003.apk" | tee "$RUNNER_TEMP/output/SIGNING-CERTIFICATE.txt"
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B004.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B004.apk" | tee "$RUNNER_TEMP/output/SIGNING-CERTIFICATE.txt"
           expected="$(cat "$RUNNER_TEMP/luma-cert.sha256")"
           actual="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/output/SIGNING-CERTIFICATE.txt" | tr 'A-F' 'a-f')"
           test -n "$actual" && test "$expected" = "$actual" || { echo '::error::APK certificate does not match the permanent signing key'; exit 1; }
           cd "$RUNNER_TEMP/output"
-          sha256sum LumaGallery_V0.1.0_B003.apk > SHA256SUMS.txt
+          sha256sum LumaGallery_V0.1.0_B004.apk > SHA256SUMS.txt
       - name: Remove temporary signing key
         if: always()
         run: rm -f "$RUNNER_TEMP/luma-signing.p12"
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: LumaGallery-V0.1.0-B003
+          name: LumaGallery-V0.1.0-B004
           path: ${{ runner.temp }}/output/*
           if-no-files-found: error
           retention-days: 30
@@ -132,7 +132,7 @@ jobs:
           if-no-files-found: ignore
       - name: Build summary
         run: |
-          echo '## Luma Gallery 0.1.0 B003' >> "$GITHUB_STEP_SUMMARY"
+          echo '## Luma Gallery 0.1.0 B004' >> "$GITHUB_STEP_SUMMARY"
           echo 'Download the APK from Artifacts. Experimental build: test only on copies of photos.' >> "$GITHUB_STEP_SUMMARY"
   publish:
     needs: build
@@ -143,14 +143,14 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: LumaGallery-V0.1.0-B003
+          name: LumaGallery-V0.1.0-B004
           path: output
       - name: Publish experimental release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release create "v0.1.0-b003-run${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" output/* \
-            --target "$GITHUB_SHA" --prerelease --title 'Luma Gallery V0.1.0 B003 (experimental)' \
-            --notes 'Third experimental Android build: adaptive tablet sidebar, immersive album covers, collections and range selection. Test with copies only. No security audit or device certification. Signed with the configured persistent key; this is still a debug test build. Never uninstall with vault-only photos.'
+          gh release create "v0.1.0-b004-run${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" output/* \
+            --target "$GITHUB_SHA" --prerelease --title 'Luma Gallery V0.1.0 B004 (experimental)' \
+            --notes 'Fourth experimental Android build: custom video player, refined media actions and details. Test with copies only. No security audit or device certification. Signed with the configured persistent key; this is still a debug test build. Never uninstall with vault-only photos.'
             
