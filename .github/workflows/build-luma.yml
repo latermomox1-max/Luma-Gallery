@@ -18,7 +18,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -36,35 +36,54 @@ jobs:
           test -f "$RUNNER_TEMP/luma/settings.gradle.kts"
           test -f "$RUNNER_TEMP/luma/app/src/main/AndroidManifest.xml"
           echo "LUMA_PROJECT=$RUNNER_TEMP/luma" >> "$GITHUB_ENV"
+      - name: Set up Android SDK command-line tools
+        uses: android-actions/setup-android@v4
+        with:
+          packages: ''
       - name: Install Android SDK
-        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
-      - name: Configure optional persistent signing
+        run: |
+          set -euo pipefail
+          command -v sdkmanager
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          test -f "$ANDROID_HOME/platforms/android-35/android.jar"
+          test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
+      - name: Configure required permanent signing
         env:
           KEYSTORE: ${{ secrets.LUMA_KEYSTORE_BASE64 }}
           LUMA_KEYSTORE_PASSWORD: ${{ secrets.LUMA_KEYSTORE_PASSWORD }}
           LUMA_KEY_ALIAS: ${{ secrets.LUMA_KEY_ALIAS }}
           LUMA_KEY_PASSWORD: ${{ secrets.LUMA_KEY_PASSWORD }}
         run: |
-          if [ -n "$KEYSTORE" ]; then
-            test -n "$LUMA_KEYSTORE_PASSWORD" && test -n "$LUMA_KEY_ALIAS" && test -n "$LUMA_KEY_PASSWORD"
-            umask 077
-            printf '%s' "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/luma-signing.jks"
-            echo "LUMA_KEYSTORE_PATH=$RUNNER_TEMP/luma-signing.jks" >> "$GITHUB_ENV"
-          else
-            echo '::warning::Temporary debug certificate. Updates across runs may require uninstall; never uninstall with vault-only photos.'
+          set -euo pipefail
+          if [ -z "$KEYSTORE" ] || [ -z "$LUMA_KEYSTORE_PASSWORD" ] || [ -z "$LUMA_KEY_ALIAS" ] || [ -z "$LUMA_KEY_PASSWORD" ]; then
+            echo '::error::Configure all four LUMA signing secrets before building. Temporary signing is disabled.'
+            exit 1
           fi
+          umask 077
+          printf '%s' "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/luma-signing.p12"
+          keytool -list -keystore "$RUNNER_TEMP/luma-signing.p12" -storepass:env LUMA_KEYSTORE_PASSWORD -alias "$LUMA_KEY_ALIAS" > /dev/null
+          keytool -exportcert -keystore "$RUNNER_TEMP/luma-signing.p12" -storepass:env LUMA_KEYSTORE_PASSWORD -alias "$LUMA_KEY_ALIAS" | sha256sum | cut -d' ' -f1 > "$RUNNER_TEMP/luma-cert.sha256"
+          echo "LUMA_KEYSTORE_PATH=$RUNNER_TEMP/luma-signing.p12" >> "$GITHUB_ENV"
       - name: Test and compile
         env:
           LUMA_KEYSTORE_PASSWORD: ${{ secrets.LUMA_KEYSTORE_PASSWORD }}
           LUMA_KEY_ALIAS: ${{ secrets.LUMA_KEY_ALIAS }}
           LUMA_KEY_PASSWORD: ${{ secrets.LUMA_KEY_PASSWORD }}
         run: |
+          set -euo pipefail
           cd "$LUMA_PROJECT"
           gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug
           mkdir -p "$RUNNER_TEMP/output"
           cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B001.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B001.apk" | tee "$RUNNER_TEMP/output/SIGNING-CERTIFICATE.txt"
+          expected="$(cat "$RUNNER_TEMP/luma-cert.sha256")"
+          actual="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/output/SIGNING-CERTIFICATE.txt" | tr 'A-F' 'a-f')"
+          test -n "$actual" && test "$expected" = "$actual" || { echo '::error::APK certificate does not match the permanent signing key'; exit 1; }
           cd "$RUNNER_TEMP/output"
           sha256sum LumaGallery_V0.1.0_B001.apk > SHA256SUMS.txt
+      - name: Remove temporary signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/luma-signing.p12"
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
@@ -86,7 +105,7 @@ jobs:
   publish:
     needs: build
     if: github.event_name == 'workflow_dispatch' && inputs.publish == true && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
@@ -101,5 +120,5 @@ jobs:
         run: |
           gh release create "v0.1.0-b001-run${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" output/* \
             --target "$GITHUB_SHA" --prerelease --title 'Luma Gallery V0.1.0 B001 (experimental)' \
-            --notes 'First experimental Android build. Test with copies only. No security audit or device certification. If built with a temporary debug key, updates may not install over previous builds; never uninstall with vault-only photos.'
+            --notes 'First experimental Android build. Test with copies only. No security audit or device certification. Signed with the configured persistent key; this is still a debug test build. Never uninstall with vault-only photos.'
             
