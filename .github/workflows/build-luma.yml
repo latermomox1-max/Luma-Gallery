@@ -49,21 +49,53 @@ jobs:
           test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
       - name: Configure required permanent signing
         env:
-          KEYSTORE: ${{ secrets.LUMA_KEYSTORE_BASE64 }}
+          LUMA_KEYSTORE_BASE64: ${{ secrets.LUMA_KEYSTORE_BASE64 }}
           LUMA_KEYSTORE_PASSWORD: ${{ secrets.LUMA_KEYSTORE_PASSWORD }}
           LUMA_KEY_ALIAS: ${{ secrets.LUMA_KEY_ALIAS }}
           LUMA_KEY_PASSWORD: ${{ secrets.LUMA_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          if [ -z "$KEYSTORE" ] || [ -z "$LUMA_KEYSTORE_PASSWORD" ] || [ -z "$LUMA_KEY_ALIAS" ] || [ -z "$LUMA_KEY_PASSWORD" ]; then
-            echo '::error::Configure all four LUMA signing secrets before building. Temporary signing is disabled.'
+          missing=0
+          for name in LUMA_KEYSTORE_BASE64 LUMA_KEYSTORE_PASSWORD LUMA_KEY_ALIAS LUMA_KEY_PASSWORD; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing repository secret: $name"
+              missing=1
+            fi
+          done
+          if [[ "$missing" != 0 ]]; then exit 1; fi
+          echo 'All four signing secrets are present.'
+          umask 077
+          keyfile="$RUNNER_TEMP/luma-signing.p12"
+          if ! printf '%s' "$LUMA_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$keyfile" 2>/dev/null; then
+            echo '::error::LUMA_KEYSTORE_BASE64 is invalid Base64. Copy only the encoded key, not the command or shell prompt.'
             exit 1
           fi
-          umask 077
-          printf '%s' "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/luma-signing.p12"
-          keytool -list -keystore "$RUNNER_TEMP/luma-signing.p12" -storepass:env LUMA_KEYSTORE_PASSWORD -alias "$LUMA_KEY_ALIAS" > /dev/null
-          keytool -exportcert -keystore "$RUNNER_TEMP/luma-signing.p12" -storepass:env LUMA_KEYSTORE_PASSWORD -alias "$LUMA_KEY_ALIAS" | sha256sum | cut -d' ' -f1 > "$RUNNER_TEMP/luma-cert.sha256"
-          echo "LUMA_KEYSTORE_PATH=$RUNNER_TEMP/luma-signing.p12" >> "$GITHUB_ENV"
+          if [[ ! -s "$keyfile" ]]; then
+            echo '::error::LUMA_KEYSTORE_BASE64 decoded to an empty file.'
+            exit 1
+          fi
+          echo 'Base64 decoded successfully.'
+          if ! keytool -list -storetype PKCS12 -keystore "$keyfile" -storepass:env LUMA_KEYSTORE_PASSWORD >/dev/null 2>&1; then
+            echo '::error::Cannot open PKCS12 keystore. Check LUMA_KEYSTORE_PASSWORD and that LUMA_KEYSTORE_BASE64 contains the complete original key.'
+            exit 1
+          fi
+          echo 'Keystore opened successfully.'
+          if ! keytool -list -storetype PKCS12 -keystore "$keyfile" -storepass:env LUMA_KEYSTORE_PASSWORD -alias "$LUMA_KEY_ALIAS" >/dev/null 2>&1; then
+            echo '::error::LUMA_KEY_ALIAS was not found in this keystore. Use the exact alias created in Termux (luma).'
+            exit 1
+          fi
+          echo 'Signing alias found.'
+          if [[ "$LUMA_KEY_PASSWORD" != "$LUMA_KEYSTORE_PASSWORD" ]]; then
+            echo '::error::LUMA_KEY_PASSWORD must match LUMA_KEYSTORE_PASSWORD for the PKCS12 key created by our Termux command.'
+            exit 1
+          fi
+          if ! keytool -certreq -storetype PKCS12 -keystore "$keyfile" -storepass:env LUMA_KEYSTORE_PASSWORD -keypass:env LUMA_KEY_PASSWORD -alias "$LUMA_KEY_ALIAS" >/dev/null 2>&1; then
+            echo '::error::Private signing key could not be accessed. Check the key and its passwords.'
+            exit 1
+          fi
+          keytool -exportcert -storetype PKCS12 -keystore "$keyfile" -storepass:env LUMA_KEYSTORE_PASSWORD -alias "$LUMA_KEY_ALIAS" | sha256sum | cut -d' ' -f1 > "$RUNNER_TEMP/luma-cert.sha256"
+          echo "LUMA_KEYSTORE_PATH=$keyfile" >> "$GITHUB_ENV"
+          echo 'Permanent signing key verified.'
       - name: Test and compile
         env:
           LUMA_KEYSTORE_PASSWORD: ${{ secrets.LUMA_KEYSTORE_PASSWORD }}
