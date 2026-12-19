@@ -1,10 +1,10 @@
-name: Luma Gallery B013 · signed Android build
+name: Luma Gallery B014 · signed Android build
 on:
   push:
     branches: [main]
     paths:
-      - 'LumaGallery_V0.1.0_B013_Source*.zip'
-      - '.github/workflows/build-luma-b013.yml'
+      - 'LumaGallery_V0.1.0_B014_Source*.zip'
+      - '.github/workflows/build-luma-b014.yml'
       - '.github/workflows/build-luma.yml'
   workflow_dispatch:
 permissions:
@@ -27,12 +27,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Verify and unpack B013 source
+      - name: Verify and unpack B014 source
         run: |
           set -euo pipefail
-          expected="3c27a07f84b93f245746b4cb104edb970511f420d14fb4aeb8254ed1893870c5"
+          expected="876a7f9c12cb8d89b3dde952edb2706fe35e3f2faff86e597037102c15e0b8e6"
           archive=""
-          for candidate in LumaGallery_V0.1.0_B013_Source*.zip; do
+          for candidate in LumaGallery_V0.1.0_B014_Source*.zip; do
             [[ -f "$candidate" && ! -L "$candidate" ]] || continue
             actual=$(sha256sum < "$candidate" | cut -d' ' -f1)
             if [[ "$actual" == "$expected" ]]; then
@@ -41,15 +41,15 @@ jobs:
             fi
           done
           if [[ -z "$archive" ]]; then
-            echo "::error::Upload the unchanged LumaGallery_V0.1.0_B013_Source.zip at the repository root. No matching B013 archive was found."
+            echo "::error::Upload the unchanged LumaGallery_V0.1.0_B014_Source.zip at the repository root. No matching B014 archive was found."
             exit 1
           fi
           mkdir -p "$RUNNER_TEMP/luma"
           unzip -q "$archive" -d "$RUNNER_TEMP/luma"
           test -f "$RUNNER_TEMP/luma/settings.gradle.kts"
           test -f "$RUNNER_TEMP/luma/app/src/main/AndroidManifest.xml"
-          grep -Fxq 'import androidx.compose.ui.draw.clip' "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/LumaVideoPlayer.kt"
-          for asset in atelier_hall atelier_upright cirrus_bank cirrus_front; do
+          test -f "$RUNNER_TEMP/luma/app/src/test/java/org/lumagallery/app/GalleryMotionTest.kt"
+          for asset in nature_ridge olive_room bloom; do
             test -s "$RUNNER_TEMP/luma/app/src/main/res/drawable-nodpi/$asset.webp"
           done
           echo "LUMA_PROJECT=$RUNNER_TEMP/luma" >> "$GITHUB_ENV"
@@ -123,20 +123,20 @@ jobs:
           cd "$LUMA_PROJECT"
           gradle --no-daemon --stacktrace :app:testReleaseUnitTest :app:assembleRelease
           mkdir -p "$RUNNER_TEMP/output"
-          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B013.apk"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B013.apk" | tee "$RUNNER_TEMP/output/SIGNING-CERTIFICATE.txt"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B014.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B014.apk" | tee "$RUNNER_TEMP/output/SIGNING-CERTIFICATE.txt"
           expected="$(cat "$RUNNER_TEMP/luma-cert.sha256")"
           actual="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/output/SIGNING-CERTIFICATE.txt" | tr 'A-F' 'a-f')"
           test -n "$actual" && test "$expected" = "$actual" || { echo '::error::APK certificate does not match the permanent signing key'; exit 1; }
           cd "$RUNNER_TEMP/output"
-          sha256sum LumaGallery_V0.1.0_B013.apk > SHA256SUMS.txt
+          sha256sum LumaGallery_V0.1.0_B014.apk > SHA256SUMS.txt
       - name: Remove temporary signing key
         if: always()
         run: rm -f "$RUNNER_TEMP/luma-signing.p12"
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: LumaGallery-V0.1.0-B013
+          name: LumaGallery-V0.1.0-B014
           path: ${{ runner.temp }}/output/*
           if-no-files-found: error
           retention-days: 30
@@ -149,5 +149,5 @@ jobs:
           if-no-files-found: ignore
       - name: Build summary
         run: |
-          echo '## Luma Gallery 0.1.0 B013' >> "$GITHUB_STEP_SUMMARY"
-          echo 'Download the APK from Artifacts. In Settings → Appearance, choose Cirrus or Vista and tap Open my albums.' >> "$GITHUB_STEP_SUMMARY"
+          echo '## Luma Gallery 0.1.0 B014' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Download the APK from Artifacts. In Settings → Appearance, choose Nature, Glass or Olive.' >> "$GITHUB_STEP_SUMMARY"
