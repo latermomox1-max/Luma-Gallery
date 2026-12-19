@@ -1,10 +1,11 @@
-name: Luma Gallery B011 · signed Android build
+name: Luma Gallery B011 Fix 1 · signed Android build
 on:
   push:
     branches: [main]
     paths:
       - 'LumaGallery_V0.1.0_B011_Source*.zip'
       - '.github/workflows/build-luma-b011.yml'
+      - '.github/workflows/build-luma-b011-fix1.yml'
       - '.github/workflows/build-luma.yml'
   workflow_dispatch:
 permissions:
@@ -31,11 +32,12 @@ jobs:
         run: |
           set -euo pipefail
           expected="0102868f833380fc02c51497ca186b240130745622f84ea12cb886b1c41b5b2c"
+          fixed="82250ee7f9e52a5688bb7fc27690b61d254e5cc2eb97b19da5913543567e2316"
           archive=""
           for candidate in LumaGallery_V0.1.0_B011_Source*.zip; do
             [[ -f "$candidate" && ! -L "$candidate" ]] || continue
             actual=$(sha256sum < "$candidate" | cut -d' ' -f1)
-            if [[ "$actual" == "$expected" ]]; then
+            if [[ "$actual" == "$expected" || "$actual" == "$fixed" ]]; then
               archive="$candidate"
               break
             fi
@@ -48,6 +50,11 @@ jobs:
           unzip -q "$archive" -d "$RUNNER_TEMP/luma"
           test -f "$RUNNER_TEMP/luma/settings.gradle.kts"
           test -f "$RUNNER_TEMP/luma/app/src/main/AndroidManifest.xml"
+          player="$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/LumaVideoPlayer.kt"
+          if [[ "$actual" == "$expected" ]]; then
+            sed -i '/^import androidx[.]compose[.]ui[.]draw[.]clipToBounds$/i import androidx.compose.ui.draw.clip' "$player"
+          fi
+          echo "457d007d44f8844ed11e2c29544cf7739cb5677c0170ac70eaf64dacbb36a37d  $player" | sha256sum --check
           echo "LUMA_PROJECT=$RUNNER_TEMP/luma" >> "$GITHUB_ENV"
       - name: Set up Android SDK command-line tools
         uses: android-actions/setup-android@v4
