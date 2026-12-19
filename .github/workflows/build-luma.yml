@@ -1,10 +1,10 @@
-name: Luma Gallery B014 Fix 1 · signed Android build
+name: Luma Gallery B015 · signed Android build
 on:
   push:
     branches: [main]
     paths:
-      - 'LumaGallery_V0.1.0_B014_Source*.zip'
-      - '.github/workflows/build-luma-b014-fix1.yml'
+      - 'LumaGallery_V0.1.0_B015_Source*.zip'
+      - '.github/workflows/build-luma-b015.yml'
       - '.github/workflows/build-luma.yml'
   workflow_dispatch:
 permissions:
@@ -27,32 +27,25 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Verify and unpack B014 source
+      - name: Verify and unpack B015 source
         run: |
           set -euo pipefail
-          expected="876a7f9c12cb8d89b3dde952edb2706fe35e3f2faff86e597037102c15e0b8e6"
-          corrected="287973053efa00ec54e970a942bd589521336fa649e69acc6442d79846c1ee48"
+          expected="326a9bf6ea5ae4da1844f2cd85d10f2a1cdaa2cc0f9c3372306422f96904ab90"
           archive=""
-          for candidate in LumaGallery_V0.1.0_B014_Source*.zip; do
+          for candidate in LumaGallery_V0.1.0_B015_Source*.zip; do
             [[ -f "$candidate" && ! -L "$candidate" ]] || continue
             actual=$(sha256sum < "$candidate" | cut -d' ' -f1)
-            if [[ "$actual" == "$corrected" || "$actual" == "$expected" ]]; then
+            if [[ "$actual" == "$expected" ]]; then
               archive="$candidate"
               break
             fi
           done
           if [[ -z "$archive" ]]; then
-            echo "::error::Upload the unchanged LumaGallery_V0.1.0_B014_Source.zip at the repository root. No matching B014 archive was found."
+            echo "::error::Upload the unchanged LumaGallery_V0.1.0_B015_Source.zip at the repository root. No matching B015 archive was found."
             exit 1
           fi
           mkdir -p "$RUNNER_TEMP/luma"
           unzip -q "$archive" -d "$RUNNER_TEMP/luma"
-          activity="$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/MainActivity.kt"
-          # Apply the rename only to the verified original in the temporary build directory.
-          if [[ "$actual" == "$expected" ]]; then
-            sed -i 's/setLandscape(/saveNatureWallpaper(/g' "$activity"
-          fi
-          echo "c66b980ef2648117174eeaf392396cde3b7a696537a1f957831a0bdc2db1fd23  $activity" | sha256sum --check
           test -f "$RUNNER_TEMP/luma/settings.gradle.kts"
           test -f "$RUNNER_TEMP/luma/app/src/main/AndroidManifest.xml"
           test -f "$RUNNER_TEMP/luma/app/src/test/java/org/lumagallery/app/GalleryMotionTest.kt"
@@ -130,20 +123,20 @@ jobs:
           cd "$LUMA_PROJECT"
           gradle --no-daemon --stacktrace :app:testReleaseUnitTest :app:assembleRelease
           mkdir -p "$RUNNER_TEMP/output"
-          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B014.apk"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B014.apk" | tee "$RUNNER_TEMP/output/SIGNING-CERTIFICATE.txt"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B015.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B015.apk" | tee "$RUNNER_TEMP/output/SIGNING-CERTIFICATE.txt"
           expected="$(cat "$RUNNER_TEMP/luma-cert.sha256")"
           actual="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/output/SIGNING-CERTIFICATE.txt" | tr 'A-F' 'a-f')"
           test -n "$actual" && test "$expected" = "$actual" || { echo '::error::APK certificate does not match the permanent signing key'; exit 1; }
           cd "$RUNNER_TEMP/output"
-          sha256sum LumaGallery_V0.1.0_B014.apk > SHA256SUMS.txt
+          sha256sum LumaGallery_V0.1.0_B015.apk > SHA256SUMS.txt
       - name: Remove temporary signing key
         if: always()
         run: rm -f "$RUNNER_TEMP/luma-signing.p12"
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: LumaGallery-V0.1.0-B014
+          name: LumaGallery-V0.1.0-B015
           path: ${{ runner.temp }}/output/*
           if-no-files-found: error
           retention-days: 30
@@ -156,5 +149,5 @@ jobs:
           if-no-files-found: ignore
       - name: Build summary
         run: |
-          echo '## Luma Gallery 0.1.0 B014' >> "$GITHUB_STEP_SUMMARY"
+          echo '## Luma Gallery 0.1.0 B015' >> "$GITHUB_STEP_SUMMARY"
           echo 'Download the APK from Artifacts. In Settings → Appearance, choose Nature, Glass or Olive.' >> "$GITHUB_STEP_SUMMARY"
