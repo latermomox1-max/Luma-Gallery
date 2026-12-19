@@ -1,16 +1,12 @@
-name: Luma Gallery Android build
+name: Luma Gallery B008 · signed Android build
 on:
   push:
     branches: [main]
     paths:
-      - 'LumaGallery_V0.1.0_B007_Source.zip'
+      - 'LumaGallery_V0.1.0_B008_Source.zip'
+      - '.github/workflows/build-luma-b008.yml'
       - '.github/workflows/build-luma.yml'
   workflow_dispatch:
-    inputs:
-      publish:
-        description: 'Publish an experimental GitHub prerelease after a successful build'
-        type: boolean
-        default: false
 permissions:
   contents: read
 concurrency:
@@ -22,6 +18,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -29,10 +27,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Prepare source
+      - name: Verify and unpack B008 source
         run: |
+          set -euo pipefail
+          echo '6a2a6b94eb8c54b877b83bbca5cfe42aa9f6856fc3663cdfd4ce0bae1f4b4d14  LumaGallery_V0.1.0_B008_Source.zip' | sha256sum --check
           mkdir -p "$RUNNER_TEMP/luma"
-          unzip -q LumaGallery_V0.1.0_B007_Source.zip -d "$RUNNER_TEMP/luma"
+          unzip -q LumaGallery_V0.1.0_B008_Source.zip -d "$RUNNER_TEMP/luma"
           test -f "$RUNNER_TEMP/luma/settings.gradle.kts"
           test -f "$RUNNER_TEMP/luma/app/src/main/AndroidManifest.xml"
           echo "LUMA_PROJECT=$RUNNER_TEMP/luma" >> "$GITHUB_ENV"
@@ -104,22 +104,22 @@ jobs:
         run: |
           set -euo pipefail
           cd "$LUMA_PROJECT"
-          gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug
+          gradle --no-daemon --stacktrace :app:testReleaseUnitTest :app:assembleRelease
           mkdir -p "$RUNNER_TEMP/output"
-          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B007.apk"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B007.apk" | tee "$RUNNER_TEMP/output/SIGNING-CERTIFICATE.txt"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B008.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B008.apk" | tee "$RUNNER_TEMP/output/SIGNING-CERTIFICATE.txt"
           expected="$(cat "$RUNNER_TEMP/luma-cert.sha256")"
           actual="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/output/SIGNING-CERTIFICATE.txt" | tr 'A-F' 'a-f')"
           test -n "$actual" && test "$expected" = "$actual" || { echo '::error::APK certificate does not match the permanent signing key'; exit 1; }
           cd "$RUNNER_TEMP/output"
-          sha256sum LumaGallery_V0.1.0_B007.apk > SHA256SUMS.txt
+          sha256sum LumaGallery_V0.1.0_B008.apk > SHA256SUMS.txt
       - name: Remove temporary signing key
         if: always()
         run: rm -f "$RUNNER_TEMP/luma-signing.p12"
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: LumaGallery-V0.1.0-B007
+          name: LumaGallery-V0.1.0-B008
           path: ${{ runner.temp }}/output/*
           if-no-files-found: error
           retention-days: 30
@@ -128,29 +128,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Luma-unit-test-results
-          path: ${{ runner.temp }}/luma/app/build/test-results/testDebugUnitTest/
+          path: ${{ runner.temp }}/luma/app/build/test-results/testReleaseUnitTest/
           if-no-files-found: ignore
       - name: Build summary
         run: |
-          echo '## Luma Gallery 0.1.0 B007' >> "$GITHUB_STEP_SUMMARY"
-          echo 'Download the APK from Artifacts. Experimental build: test only on copies of photos.' >> "$GITHUB_STEP_SUMMARY"
-  publish:
-    needs: build
-    if: github.event_name == 'workflow_dispatch' && inputs.publish == true && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: LumaGallery-V0.1.0-B007
-          path: output
-      - name: Publish experimental release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          gh release create "v0.1.0-b006-run${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" output/* \
-            --target "$GITHUB_SHA" --prerelease --title 'Luma Gallery V0.1.0 B007 (experimental)' \
-            --notes 'Fifth experimental Android build: appearance settings, thumbnail cache and motion refinements. Test with copies only. No security audit or device certification. Signed with the configured persistent key; this is still a debug test build. Never uninstall with vault-only photos.'
-            
+          echo '## Luma Gallery 0.1.0 B008' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Download the APK from Artifacts. Test vault moves and edits on spare copies first.' >> "$GITHUB_STEP_SUMMARY"
