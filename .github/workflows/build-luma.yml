@@ -1,10 +1,10 @@
-name: Luma Gallery B014 · signed Android build
+name: Luma Gallery B014 Fix 1 · signed Android build
 on:
   push:
     branches: [main]
     paths:
       - 'LumaGallery_V0.1.0_B014_Source*.zip'
-      - '.github/workflows/build-luma-b014.yml'
+      - '.github/workflows/build-luma-b014-fix1.yml'
       - '.github/workflows/build-luma.yml'
   workflow_dispatch:
 permissions:
@@ -31,11 +31,12 @@ jobs:
         run: |
           set -euo pipefail
           expected="876a7f9c12cb8d89b3dde952edb2706fe35e3f2faff86e597037102c15e0b8e6"
+          corrected="287973053efa00ec54e970a942bd589521336fa649e69acc6442d79846c1ee48"
           archive=""
           for candidate in LumaGallery_V0.1.0_B014_Source*.zip; do
             [[ -f "$candidate" && ! -L "$candidate" ]] || continue
             actual=$(sha256sum < "$candidate" | cut -d' ' -f1)
-            if [[ "$actual" == "$expected" ]]; then
+            if [[ "$actual" == "$corrected" || "$actual" == "$expected" ]]; then
               archive="$candidate"
               break
             fi
@@ -46,6 +47,12 @@ jobs:
           fi
           mkdir -p "$RUNNER_TEMP/luma"
           unzip -q "$archive" -d "$RUNNER_TEMP/luma"
+          activity="$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/MainActivity.kt"
+          # Apply the rename only to the verified original in the temporary build directory.
+          if [[ "$actual" == "$expected" ]]; then
+            sed -i 's/setLandscape(/saveNatureWallpaper(/g' "$activity"
+          fi
+          echo "c66b980ef2648117174eeaf392396cde3b7a696537a1f957831a0bdc2db1fd23  $activity" | sha256sum --check
           test -f "$RUNNER_TEMP/luma/settings.gradle.kts"
           test -f "$RUNNER_TEMP/luma/app/src/main/AndroidManifest.xml"
           test -f "$RUNNER_TEMP/luma/app/src/test/java/org/lumagallery/app/GalleryMotionTest.kt"
