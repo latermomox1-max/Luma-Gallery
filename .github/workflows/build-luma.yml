@@ -3,8 +3,8 @@ on:
   push:
     branches: [main]
     paths:
-      - 'LumaGallery_V0.1.0_B009_Source.zip'
-      - '.github/workflows/build-luma-b009.yml'
+      - 'LumaGallery_V0.1.0_B009_Fix1.zip'
+      - '.github/workflows/build-luma-b009-fix1.yml'
       - '.github/workflows/build-luma.yml'
   workflow_dispatch:
 permissions:
@@ -30,9 +30,9 @@ jobs:
       - name: Verify and unpack B009 source
         run: |
           set -euo pipefail
-          echo 'db6faf60b89d182816f3b3d5871273c9052246d4791067efce8e93070f8c078e  LumaGallery_V0.1.0_B009_Source.zip' | sha256sum --check
+          echo '552ca9fee0b0f9bf690d11335c90fbf2cb2b437a83848cbb13c7c738fc848bfd  LumaGallery_V0.1.0_B009_Fix1.zip' | sha256sum --check
           mkdir -p "$RUNNER_TEMP/luma"
-          unzip -q LumaGallery_V0.1.0_B009_Source.zip -d "$RUNNER_TEMP/luma"
+          unzip -q LumaGallery_V0.1.0_B009_Fix1.zip -d "$RUNNER_TEMP/luma"
           test -f "$RUNNER_TEMP/luma/settings.gradle.kts"
           test -f "$RUNNER_TEMP/luma/app/src/main/AndroidManifest.xml"
           echo "LUMA_PROJECT=$RUNNER_TEMP/luma" >> "$GITHUB_ENV"
@@ -134,3 +134,4 @@ jobs:
         run: |
           echo '## Luma Gallery 0.1.0 B009' >> "$GITHUB_STEP_SUMMARY"
           echo 'Download the APK from Artifacts. Test vault moves and edits on spare copies first.' >> "$GITHUB_STEP_SUMMARY"
+          
