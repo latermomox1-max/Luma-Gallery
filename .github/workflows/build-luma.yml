@@ -1,4 +1,5 @@
 name: Luma Gallery B017 · signed Android build
+
 on:
   push:
     branches: [main]
@@ -7,30 +8,37 @@ on:
       - '.github/workflows/build-luma-b017.yml'
       - '.github/workflows/build-luma.yml'
   workflow_dispatch:
+
 permissions:
   contents: read
+
 concurrency:
   group: luma-${{ github.ref }}
   cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
+
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+
       - name: Verify and unpack B017 source
         run: |
           set -euo pipefail
-          expected="0df0f024aa263f8f022dfbff7e79e1355b79822f2f4cb6b69e45ff964972adaa"
+          expected="77c092f95cfdc9101aff46594640a315a26f52ce7b5f416177ffbb89bb1c8673"
           archive=""
           for candidate in LumaGallery_V0.1.0_B017_Source*.zip; do
             [[ -f "$candidate" && ! -L "$candidate" ]] || continue
@@ -49,14 +57,18 @@ jobs:
           test -f "$RUNNER_TEMP/luma/settings.gradle.kts"
           test -f "$RUNNER_TEMP/luma/app/src/main/AndroidManifest.xml"
           test -f "$RUNNER_TEMP/luma/app/src/test/java/org/lumagallery/app/GalleryMotionTest.kt"
+          test -f "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/MediaInput.kt"
+          test -s "$RUNNER_TEMP/luma/app/src/themeTest/resources/sample.mp4"
           for asset in nature_ridge olive_room bloom; do
             test -s "$RUNNER_TEMP/luma/app/src/main/res/drawable-nodpi/$asset.webp"
           done
           echo "LUMA_PROJECT=$RUNNER_TEMP/luma" >> "$GITHUB_ENV"
+
       - name: Set up Android SDK command-line tools
         uses: android-actions/setup-android@v4
         with:
           packages: ''
+
       - name: Install Android SDK
         run: |
           set -euo pipefail
@@ -64,6 +76,13 @@ jobs:
           sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
           test -f "$ANDROID_HOME/platforms/android-35/android.jar"
           test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
+
+      - name: Check photo and video navigation
+        run: |
+          set -euo pipefail
+          cd "$LUMA_PROJECT"
+          gradle --no-daemon --stacktrace -PthemeTests=true :app:testDebugUnitTest --tests '*ThemeFlowTest*'
+
       - name: Configure required permanent signing
         env:
           LUMA_KEYSTORE_BASE64: ${{ secrets.LUMA_KEYSTORE_BASE64 }}
@@ -113,6 +132,7 @@ jobs:
           keytool -exportcert -storetype PKCS12 -keystore "$keyfile" -storepass:env LUMA_KEYSTORE_PASSWORD -alias "$LUMA_KEY_ALIAS" | sha256sum | cut -d' ' -f1 > "$RUNNER_TEMP/luma-cert.sha256"
           echo "LUMA_KEYSTORE_PATH=$keyfile" >> "$GITHUB_ENV"
           echo 'Permanent signing key verified.'
+
       - name: Test and compile
         env:
           LUMA_KEYSTORE_PASSWORD: ${{ secrets.LUMA_KEYSTORE_PASSWORD }}
@@ -130,9 +150,11 @@ jobs:
           test -n "$actual" && test "$expected" = "$actual" || { echo '::error::APK certificate does not match the permanent signing key'; exit 1; }
           cd "$RUNNER_TEMP/output"
           sha256sum LumaGallery_V0.1.0_B017.apk > SHA256SUMS.txt
+
       - name: Remove temporary signing key
         if: always()
         run: rm -f "$RUNNER_TEMP/luma-signing.p12"
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
@@ -140,13 +162,17 @@ jobs:
           path: ${{ runner.temp }}/output/*
           if-no-files-found: error
           retention-days: 30
+
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: Luma-unit-test-results
-          path: ${{ runner.temp }}/luma/app/build/test-results/testReleaseUnitTest/
+          path: |
+            ${{ runner.temp }}/luma/app/build/test-results/testReleaseUnitTest/
+            ${{ runner.temp }}/luma/app/build/test-results/testDebugUnitTest/
           if-no-files-found: ignore
+
       - name: Build summary
         run: |
           echo '## Luma Gallery 0.1.0 B017' >> "$GITHUB_STEP_SUMMARY"
