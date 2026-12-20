@@ -1,11 +1,11 @@
-name: Luma Gallery B017 · signed Android build
+name: Luma Gallery B018 · signed Android build
 
 on:
   push:
     branches: [main]
     paths:
-      - 'LumaGallery_V0.1.0_B017_Source*.zip'
-      - '.github/workflows/build-luma-b017.yml'
+      - 'LumaGallery_V0.1.0_B018_Source*.zip'
+      - '.github/workflows/build-luma-b018.yml'
       - '.github/workflows/build-luma.yml'
   workflow_dispatch:
 
@@ -35,12 +35,12 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Verify and unpack B017 source
+      - name: Verify and unpack B018 source
         run: |
           set -euo pipefail
-          expected="77c092f95cfdc9101aff46594640a315a26f52ce7b5f416177ffbb89bb1c8673"
+          expected="a7a13c84fc79bb2c473394a9e3094de92b262eb9a36a917d9f8b337bb25abe91"
           archive=""
-          for candidate in LumaGallery_V0.1.0_B017_Source*.zip; do
+          for candidate in LumaGallery_V0.1.0_B018_Source*.zip; do
             [[ -f "$candidate" && ! -L "$candidate" ]] || continue
             actual=$(sha256sum < "$candidate" | cut -d' ' -f1)
             if [[ "$actual" == "$expected" ]]; then
@@ -49,7 +49,7 @@ jobs:
             fi
           done
           if [[ -z "$archive" ]]; then
-            echo "::error::Upload the unchanged LumaGallery_V0.1.0_B017_Source.zip at the repository root. No matching B017 archive was found."
+            echo "::error::Upload the unchanged LumaGallery_V0.1.0_B018_Source.zip at the repository root. No matching B018 archive was found."
             exit 1
           fi
           mkdir -p "$RUNNER_TEMP/luma"
@@ -77,7 +77,7 @@ jobs:
           test -f "$ANDROID_HOME/platforms/android-35/android.jar"
           test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
 
-      - name: Check photo and video navigation
+      - name: Check tablet taps, photo rendering and video navigation
         run: |
           set -euo pipefail
           cd "$LUMA_PROJECT"
@@ -103,7 +103,7 @@ jobs:
           umask 077
           keyfile="$RUNNER_TEMP/luma-signing.p12"
           if ! printf '%s' "$LUMA_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$keyfile" 2>/dev/null; then
-            echo '::error::LUMA_KEYSTORE_BASE64 is invalid Base64. Copy only the encoded key, not the command or shell prompt.'
+            echo '::error::LUMA_KEYSTORE_BASE64 is invalid Base64.'
             exit 1
           fi
           if [[ ! -s "$keyfile" ]]; then
@@ -112,21 +112,21 @@ jobs:
           fi
           echo 'Base64 decoded successfully.'
           if ! keytool -list -storetype PKCS12 -keystore "$keyfile" -storepass:env LUMA_KEYSTORE_PASSWORD >/dev/null 2>&1; then
-            echo '::error::Cannot open PKCS12 keystore. Check LUMA_KEYSTORE_PASSWORD and that LUMA_KEYSTORE_BASE64 contains the complete original key.'
+            echo '::error::Cannot open PKCS12 keystore. Check LUMA_KEYSTORE_PASSWORD and the original key.'
             exit 1
           fi
           echo 'Keystore opened successfully.'
           if ! keytool -list -storetype PKCS12 -keystore "$keyfile" -storepass:env LUMA_KEYSTORE_PASSWORD -alias "$LUMA_KEY_ALIAS" >/dev/null 2>&1; then
-            echo '::error::LUMA_KEY_ALIAS was not found in this keystore. Use the exact alias created in Termux (luma).'
+            echo '::error::LUMA_KEY_ALIAS was not found in this keystore.'
             exit 1
           fi
           echo 'Signing alias found.'
           if [[ "$LUMA_KEY_PASSWORD" != "$LUMA_KEYSTORE_PASSWORD" ]]; then
-            echo '::error::LUMA_KEY_PASSWORD must match LUMA_KEYSTORE_PASSWORD for the PKCS12 key created by our Termux command.'
+            echo '::error::LUMA_KEY_PASSWORD must match LUMA_KEYSTORE_PASSWORD for the original PKCS12 key.'
             exit 1
           fi
           if ! keytool -certreq -storetype PKCS12 -keystore "$keyfile" -storepass:env LUMA_KEYSTORE_PASSWORD -keypass:env LUMA_KEY_PASSWORD -alias "$LUMA_KEY_ALIAS" >/dev/null 2>&1; then
-            echo '::error::Private signing key could not be accessed. Check the key and its passwords.'
+            echo '::error::Private signing key could not be accessed.'
             exit 1
           fi
           keytool -exportcert -storetype PKCS12 -keystore "$keyfile" -storepass:env LUMA_KEYSTORE_PASSWORD -alias "$LUMA_KEY_ALIAS" | sha256sum | cut -d' ' -f1 > "$RUNNER_TEMP/luma-cert.sha256"
@@ -143,13 +143,13 @@ jobs:
           cd "$LUMA_PROJECT"
           gradle --no-daemon --stacktrace :app:testReleaseUnitTest :app:assembleRelease
           mkdir -p "$RUNNER_TEMP/output"
-          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B017.apk"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B017.apk" | tee "$RUNNER_TEMP/output/SIGNING-CERTIFICATE.txt"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B018.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B018.apk" | tee "$RUNNER_TEMP/output/SIGNING-CERTIFICATE.txt"
           expected="$(cat "$RUNNER_TEMP/luma-cert.sha256")"
           actual="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/output/SIGNING-CERTIFICATE.txt" | tr 'A-F' 'a-f')"
           test -n "$actual" && test "$expected" = "$actual" || { echo '::error::APK certificate does not match the permanent signing key'; exit 1; }
           cd "$RUNNER_TEMP/output"
-          sha256sum LumaGallery_V0.1.0_B017.apk > SHA256SUMS.txt
+          sha256sum LumaGallery_V0.1.0_B018.apk > SHA256SUMS.txt
 
       - name: Remove temporary signing key
         if: always()
@@ -158,7 +158,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: LumaGallery-V0.1.0-B017
+          name: LumaGallery-V0.1.0-B018
           path: ${{ runner.temp }}/output/*
           if-no-files-found: error
           retention-days: 30
@@ -175,5 +175,5 @@ jobs:
 
       - name: Build summary
         run: |
-          echo '## Luma Gallery 0.1.0 B017' >> "$GITHUB_STEP_SUMMARY"
-          echo 'Download the APK from Artifacts. In Settings → Appearance, choose Luma, Glass or Olive.' >> "$GITHUB_STEP_SUMMARY"
+          echo '## Luma Gallery 0.1.0 B018' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Download the signed APK from Artifacts.' >> "$GITHUB_STEP_SUMMARY"
