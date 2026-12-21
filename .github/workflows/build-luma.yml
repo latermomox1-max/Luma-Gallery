@@ -1,11 +1,11 @@
-name: Luma Gallery B023 · signed Android build
+name: Luma Gallery B023 Fix1 · signed Android build
 
 on:
   push:
     branches: [main]
     paths:
-      - 'LumaGallery_V0.1.0_B023_Source*.zip'
-      - '.github/workflows/build-luma-b023.yml'
+      - 'LumaGallery_V0.1.0_B023_Source_Fix1*.zip'
+      - '.github/workflows/build-luma-b023-fix1.yml'
       - '.github/workflows/build-luma.yml'
   workflow_dispatch:
 
@@ -29,7 +29,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
       - uses: gradle/actions/setup-gradle@v4
         with:
@@ -38,9 +38,9 @@ jobs:
       - name: Verify and unpack B023 source
         run: |
           set -euo pipefail
-          expected="4d98fc795be77507ec8771954ce69571cb7ed29f01e60767a6ba699c964bd07d"
+          expected="88da830d2b065b25526d282d2c2b69f5a9afc0f6b515815f479cb57a20d6b890"
           archive=""
-          for candidate in LumaGallery_V0.1.0_B023_Source*.zip; do
+          for candidate in LumaGallery_V0.1.0_B023_Source_Fix1*.zip; do
             [[ -f "$candidate" && ! -L "$candidate" ]] || continue
             actual=$(sha256sum < "$candidate" | cut -d' ' -f1)
             if [[ "$actual" == "$expected" ]]; then
@@ -49,7 +49,7 @@ jobs:
             fi
           done
           if [[ -z "$archive" ]]; then
-            echo "::error::Upload the unchanged LumaGallery_V0.1.0_B023_Source.zip at the repository root. No matching B023 archive was found."
+            echo "::error::Upload the unchanged LumaGallery_V0.1.0_B023_Source_Fix1.zip at the repository root. No matching B023 archive was found."
             exit 1
           fi
           mkdir -p "$RUNNER_TEMP/luma"
@@ -122,6 +122,40 @@ jobs:
           set -euo pipefail
           cd "$LUMA_PROJECT"
           gradle --no-daemon --stacktrace --max-workers=3 -Drobolectric.dependency.dir="$RUNNER_TEMP/luma-runtimes" -PthemeTests=true :app:testDebugUnitTest --tests '*ThemeFlowTest*'
+
+      - name: Summarize UI tests
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, xml.etree.ElementTree as ET
+          reports = pathlib.Path(os.environ["RUNNER_TEMP"], "luma/app/build/test-results/testDebugUnitTest")
+          suites = [ET.parse(path).getroot() for path in sorted(reports.glob("TEST-*.xml"))]
+          if not suites:
+              print("No UI test reports were produced. Check the first failed build step.")
+              raise SystemExit(0)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+              print("## B023 Fix1 UI checks", file=out)
+              print("| Test group | Run | Failed | Skipped |\n|---|---:|---:|---:|", file=out)
+              failures = []
+              for suite in suites:
+                  name = suite.get("name", "").split(".")[-1]
+                  failed = int(suite.get("failures", 0)) + int(suite.get("errors", 0))
+                  print(f"| {name} | {suite.get('tests')} | {failed} | {suite.get('skipped', 0)} |", file=out)
+                  for case in suite.findall("testcase"):
+                      for error in case.findall("failure") + case.findall("error"):
+                          failures.append((name, case.get("name"), error))
+              if failures:
+                  print("\n### Failure details by group\n", file=out)
+                  seen = set()
+                  for name, test, error in failures:
+                      if name in seen:
+                          continue
+                      seen.add(name)
+                      message = error.get("message") or error.text or error.get("type","")
+                      print(f"**{name} / {test}**\n\n```text\n{message[:1700]}\n```\n", file=out)
+                  print("Full reports are in the Luma-unit-test-results artifact.", file=out)
+          PY
 
       - name: Configure required permanent signing
         env:
@@ -198,7 +232,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: LumaGallery-V0.1.0-B023
+          name: LumaGallery-V0.1.0-B023-Fix1
           path: ${{ runner.temp }}/output/*
           if-no-files-found: error
           retention-days: 30
@@ -211,11 +245,11 @@ jobs:
           path: |
             ${{ runner.temp }}/luma/app/build/test-results/testReleaseUnitTest/
             ${{ runner.temp }}/luma/app/build/test-results/testDebugUnitTest/
+            ${{ runner.temp }}/luma/app/build/reports/tests/testDebugUnitTest/
           if-no-files-found: ignore
 
       - name: Build summary
         run: |
           echo '## Luma Gallery 0.1.0 B023' >> "$GITHUB_STEP_SUMMARY"
           echo 'Download the signed APK from Artifacts.' >> "$GITHUB_STEP_SUMMARY"
-
 
