@@ -1,11 +1,11 @@
-name: Luma Gallery B020 · signed Android build
+name: Luma Gallery B021 · signed Android build
 
 on:
   push:
     branches: [main]
     paths:
-      - 'LumaGallery_V0.1.0_B020_Source*.zip'
-      - '.github/workflows/build-luma-b020.yml'
+      - 'LumaGallery_V0.1.0_B021_Source*.zip'
+      - '.github/workflows/build-luma-b021.yml'
       - '.github/workflows/build-luma.yml'
   workflow_dispatch:
 
@@ -35,12 +35,12 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Verify and unpack B020 source
+      - name: Verify and unpack B021 source
         run: |
           set -euo pipefail
-          expected="196caaa06d76329b1ee5427888ede59a6a20476110715f760d1e2b1aa2c21491"
+          expected="031102c37288434046774ea98190c658949519a1e56a55b7443792ff57e5d1e9"
           archive=""
-          for candidate in LumaGallery_V0.1.0_B020_Source*.zip; do
+          for candidate in LumaGallery_V0.1.0_B021_Source*.zip; do
             [[ -f "$candidate" && ! -L "$candidate" ]] || continue
             actual=$(sha256sum < "$candidate" | cut -d' ' -f1)
             if [[ "$actual" == "$expected" ]]; then
@@ -49,7 +49,7 @@ jobs:
             fi
           done
           if [[ -z "$archive" ]]; then
-            echo "::error::Upload the unchanged LumaGallery_V0.1.0_B020_Source.zip at the repository root. No matching B020 archive was found."
+            echo "::error::Upload the unchanged LumaGallery_V0.1.0_B021_Source.zip at the repository root. No matching B021 archive was found."
             exit 1
           fi
           mkdir -p "$RUNNER_TEMP/luma"
@@ -79,11 +79,46 @@ jobs:
           test -f "$ANDROID_HOME/platforms/android-35/android.jar"
           test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
 
+      - name: Cache Android runtime jars for UI tests
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/luma-runtimes
+          key: robolectric-4.14.1-i7-api30-34-35-v1
+
+      - name: Verify Android 11, 14 and 15 test runtimes
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/luma-runtimes"
+          mkdir -p "$dir"
+          cd "$dir"
+          fetch_runtime() {
+            local version="$1" digest="$2" file="android-all-instrumented-$1.jar"
+            local path="org/robolectric/android-all-instrumented/$1/$file"
+            if [[ -f "$file" ]] && echo "$digest  $file" | sha256sum --check --status; then
+              echo "Verified cached $version"
+              return
+            fi
+            for repo in https://repo.maven.apache.org/maven2 https://maven-central.storage-download.googleapis.com/maven2; do
+              if curl -fLsS --retry 3 --retry-delay 4 --retry-all-errors --connect-timeout 15 --max-time 180 --retry-max-time 240 "$repo/$path" -o "$file.part" &&
+                 echo "$digest  $file.part" | sha256sum --check; then
+                mv "$file.part" "$file"
+                return
+              fi
+              rm -f "$file.part"
+            done
+            echo "::error::Unable to download and verify Robolectric $version from either Maven mirror."
+            exit 1
+          }
+          fetch_runtime 11-robolectric-6757853-i7 7f4accae465a47e75e7591877b98e71fb982a908cffc4ba4b3ca0319cb6a0a10
+          fetch_runtime 14-robolectric-10818077-i7 3fdac2d463f431c6b8d83b9d0ca739e795de75fffedee648c6761bd4bd864701
+          fetch_runtime 15-robolectric-12650502-i7 33c2d7cc4186d4605269d5d411fa1818972c5b30a9f70bfbbd3d430b076af52f
+
       - name: Check all seven themes, media navigation, scaling and interrupted gestures
         run: |
           set -euo pipefail
           cd "$LUMA_PROJECT"
-          gradle --no-daemon --stacktrace --max-workers=3 -PthemeTests=true :app:testDebugUnitTest --tests '*ThemeFlowTest*'
+          gradle --no-daemon --stacktrace --max-workers=3 -Drobolectric.dependency.dir="$RUNNER_TEMP/luma-runtimes" -PthemeTests=true :app:testDebugUnitTest --tests '*ThemeFlowTest*'
 
       - name: Configure required permanent signing
         env:
@@ -145,13 +180,13 @@ jobs:
           cd "$LUMA_PROJECT"
           gradle --no-daemon --stacktrace --max-workers=3 :app:testReleaseUnitTest :app:assembleRelease
           mkdir -p "$RUNNER_TEMP/output"
-          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B020.apk"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B020.apk" | tee "$RUNNER_TEMP/output/SIGNING-CERTIFICATE.txt"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B021.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B021.apk" | tee "$RUNNER_TEMP/output/SIGNING-CERTIFICATE.txt"
           expected="$(cat "$RUNNER_TEMP/luma-cert.sha256")"
           actual="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/output/SIGNING-CERTIFICATE.txt" | tr 'A-F' 'a-f')"
           test -n "$actual" && test "$expected" = "$actual" || { echo '::error::APK certificate does not match the permanent signing key'; exit 1; }
           cd "$RUNNER_TEMP/output"
-          sha256sum LumaGallery_V0.1.0_B020.apk > SHA256SUMS.txt
+          sha256sum LumaGallery_V0.1.0_B021.apk > SHA256SUMS.txt
 
       - name: Remove temporary signing key
         if: always()
@@ -160,7 +195,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: LumaGallery-V0.1.0-B020
+          name: LumaGallery-V0.1.0-B021
           path: ${{ runner.temp }}/output/*
           if-no-files-found: error
           retention-days: 30
@@ -177,6 +212,6 @@ jobs:
 
       - name: Build summary
         run: |
-          echo '## Luma Gallery 0.1.0 B020' >> "$GITHUB_STEP_SUMMARY"
+          echo '## Luma Gallery 0.1.0 B021' >> "$GITHUB_STEP_SUMMARY"
           echo 'Download the signed APK from Artifacts.' >> "$GITHUB_STEP_SUMMARY"
 
