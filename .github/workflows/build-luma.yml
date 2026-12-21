@@ -38,7 +38,7 @@ jobs:
       - name: Verify and unpack B022 source
         run: |
           set -euo pipefail
-          expected="f113bf33d410990c6054f50dcc0daf09667ba33536f8b213e8fb66809c2947e2"
+          expected="b26602c2d0575ce7d60099e3afb163a617e0f386c42912c13ff29cc5782ce03f"
           archive=""
           for candidate in LumaGallery_V0.1.0_B022_Source*.zip; do
             [[ -f "$candidate" && ! -L "$candidate" ]] || continue
