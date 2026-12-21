@@ -1,11 +1,11 @@
-name: Luma Gallery B022 · signed Android build
+name: Luma Gallery B023 · signed Android build
 
 on:
   push:
     branches: [main]
     paths:
-      - 'LumaGallery_V0.1.0_B022_Source*.zip'
-      - '.github/workflows/build-luma-b022.yml'
+      - 'LumaGallery_V0.1.0_B023_Source*.zip'
+      - '.github/workflows/build-luma-b023.yml'
       - '.github/workflows/build-luma.yml'
   workflow_dispatch:
 
@@ -35,12 +35,12 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Verify and unpack B022 source
+      - name: Verify and unpack B023 source
         run: |
           set -euo pipefail
-          expected="b26602c2d0575ce7d60099e3afb163a617e0f386c42912c13ff29cc5782ce03f"
+          expected="4d98fc795be77507ec8771954ce69571cb7ed29f01e60767a6ba699c964bd07d"
           archive=""
-          for candidate in LumaGallery_V0.1.0_B022_Source*.zip; do
+          for candidate in LumaGallery_V0.1.0_B023_Source*.zip; do
             [[ -f "$candidate" && ! -L "$candidate" ]] || continue
             actual=$(sha256sum < "$candidate" | cut -d' ' -f1)
             if [[ "$actual" == "$expected" ]]; then
@@ -49,7 +49,7 @@ jobs:
             fi
           done
           if [[ -z "$archive" ]]; then
-            echo "::error::Upload the unchanged LumaGallery_V0.1.0_B022_Source.zip at the repository root. No matching B022 archive was found."
+            echo "::error::Upload the unchanged LumaGallery_V0.1.0_B023_Source.zip at the repository root. No matching B023 archive was found."
             exit 1
           fi
           mkdir -p "$RUNNER_TEMP/luma"
@@ -61,7 +61,10 @@ jobs:
           test -s "$RUNNER_TEMP/luma/app/src/themeTest/resources/sample.mp4"
           test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/MediaTrace.kt"
           test -s "$RUNNER_TEMP/luma/app/src/themeTest/java/org/lumagallery/app/ThemeFlowTest.kt"
-          for asset in nature_ridge olive_room bloom; do
+          test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/PhotoWidgets.kt"
+          test -s "$RUNNER_TEMP/luma/app/src/main/res/xml/frame.xml"
+          test -s "$RUNNER_TEMP/luma/app/src/main/res/xml/mosaic.xml"
+          for asset in snow_peak olive_room bloom; do
             test -s "$RUNNER_TEMP/luma/app/src/main/res/drawable-nodpi/$asset.webp"
           done
           echo "LUMA_PROJECT=$RUNNER_TEMP/luma" >> "$GITHUB_ENV"
@@ -114,7 +117,7 @@ jobs:
           fetch_runtime 14-robolectric-10818077-i7 3fdac2d463f431c6b8d83b9d0ca739e795de75fffedee648c6761bd4bd864701
           fetch_runtime 15-robolectric-12650502-i7 33c2d7cc4186d4605269d5d411fa1818972c5b30a9f70bfbbd3d430b076af52f
 
-      - name: Check all seven themes, media navigation, scaling and interrupted gestures
+      - name: Check seven themes, media controls, gestures and widgets
         run: |
           set -euo pipefail
           cd "$LUMA_PROJECT"
@@ -180,13 +183,13 @@ jobs:
           cd "$LUMA_PROJECT"
           gradle --no-daemon --stacktrace --max-workers=3 :app:testReleaseUnitTest :app:assembleRelease
           mkdir -p "$RUNNER_TEMP/output"
-          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B022.apk"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B022.apk" | tee "$RUNNER_TEMP/output/SIGNING-CERTIFICATE.txt"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B023.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B023.apk" | tee "$RUNNER_TEMP/output/SIGNING-CERTIFICATE.txt"
           expected="$(cat "$RUNNER_TEMP/luma-cert.sha256")"
           actual="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/output/SIGNING-CERTIFICATE.txt" | tr 'A-F' 'a-f')"
           test -n "$actual" && test "$expected" = "$actual" || { echo '::error::APK certificate does not match the permanent signing key'; exit 1; }
           cd "$RUNNER_TEMP/output"
-          sha256sum LumaGallery_V0.1.0_B022.apk > SHA256SUMS.txt
+          sha256sum LumaGallery_V0.1.0_B023.apk > SHA256SUMS.txt
 
       - name: Remove temporary signing key
         if: always()
@@ -195,7 +198,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: LumaGallery-V0.1.0-B022
+          name: LumaGallery-V0.1.0-B023
           path: ${{ runner.temp }}/output/*
           if-no-files-found: error
           retention-days: 30
@@ -212,6 +215,7 @@ jobs:
 
       - name: Build summary
         run: |
-          echo '## Luma Gallery 0.1.0 B022' >> "$GITHUB_STEP_SUMMARY"
+          echo '## Luma Gallery 0.1.0 B023' >> "$GITHUB_STEP_SUMMARY"
           echo 'Download the signed APK from Artifacts.' >> "$GITHUB_STEP_SUMMARY"
+
 
