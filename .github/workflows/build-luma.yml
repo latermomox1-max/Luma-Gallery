@@ -1,11 +1,11 @@
-name: Luma Gallery B021 · signed Android build
+name: Luma Gallery B022 · signed Android build
 
 on:
   push:
     branches: [main]
     paths:
-      - 'LumaGallery_V0.1.0_B021_Source*.zip'
-      - '.github/workflows/build-luma-b021.yml'
+      - 'LumaGallery_V0.1.0_B022_Source*.zip'
+      - '.github/workflows/build-luma-b022.yml'
       - '.github/workflows/build-luma.yml'
   workflow_dispatch:
 
@@ -35,12 +35,12 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Verify and unpack B021 source
+      - name: Verify and unpack B022 source
         run: |
           set -euo pipefail
-          expected="031102c37288434046774ea98190c658949519a1e56a55b7443792ff57e5d1e9"
+          expected="f113bf33d410990c6054f50dcc0daf09667ba33536f8b213e8fb66809c2947e2"
           archive=""
-          for candidate in LumaGallery_V0.1.0_B021_Source*.zip; do
+          for candidate in LumaGallery_V0.1.0_B022_Source*.zip; do
             [[ -f "$candidate" && ! -L "$candidate" ]] || continue
             actual=$(sha256sum < "$candidate" | cut -d' ' -f1)
             if [[ "$actual" == "$expected" ]]; then
@@ -49,7 +49,7 @@ jobs:
             fi
           done
           if [[ -z "$archive" ]]; then
-            echo "::error::Upload the unchanged LumaGallery_V0.1.0_B021_Source.zip at the repository root. No matching B021 archive was found."
+            echo "::error::Upload the unchanged LumaGallery_V0.1.0_B022_Source.zip at the repository root. No matching B022 archive was found."
             exit 1
           fi
           mkdir -p "$RUNNER_TEMP/luma"
@@ -180,13 +180,13 @@ jobs:
           cd "$LUMA_PROJECT"
           gradle --no-daemon --stacktrace --max-workers=3 :app:testReleaseUnitTest :app:assembleRelease
           mkdir -p "$RUNNER_TEMP/output"
-          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B021.apk"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B021.apk" | tee "$RUNNER_TEMP/output/SIGNING-CERTIFICATE.txt"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B022.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B022.apk" | tee "$RUNNER_TEMP/output/SIGNING-CERTIFICATE.txt"
           expected="$(cat "$RUNNER_TEMP/luma-cert.sha256")"
           actual="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/output/SIGNING-CERTIFICATE.txt" | tr 'A-F' 'a-f')"
           test -n "$actual" && test "$expected" = "$actual" || { echo '::error::APK certificate does not match the permanent signing key'; exit 1; }
           cd "$RUNNER_TEMP/output"
-          sha256sum LumaGallery_V0.1.0_B021.apk > SHA256SUMS.txt
+          sha256sum LumaGallery_V0.1.0_B022.apk > SHA256SUMS.txt
 
       - name: Remove temporary signing key
         if: always()
@@ -195,7 +195,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: LumaGallery-V0.1.0-B021
+          name: LumaGallery-V0.1.0-B022
           path: ${{ runner.temp }}/output/*
           if-no-files-found: error
           retention-days: 30
@@ -212,6 +212,6 @@ jobs:
 
       - name: Build summary
         run: |
-          echo '## Luma Gallery 0.1.0 B021' >> "$GITHUB_STEP_SUMMARY"
+          echo '## Luma Gallery 0.1.0 B022' >> "$GITHUB_STEP_SUMMARY"
           echo 'Download the signed APK from Artifacts.' >> "$GITHUB_STEP_SUMMARY"
 
