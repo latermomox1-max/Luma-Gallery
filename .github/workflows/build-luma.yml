@@ -1,11 +1,11 @@
-name: Luma Gallery B026 · signed Android build
+name: Luma Gallery B026.5 · signed Android build
 
 on:
   push:
     branches: [main]
     paths:
-      - 'LumaGallery_V0.1.0_B026_Source*.zip'
-      - '.github/workflows/build-luma-b026.yml'
+      - 'LumaGallery_V0.1.0_B026.5_Source*.zip'
+      - '.github/workflows/build-luma-b026.5.yml'
       - '.github/workflows/build-luma.yml'
   workflow_dispatch:
 
@@ -35,12 +35,12 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Verify and unpack B026 source
+      - name: Verify and unpack B026.5 source
         run: |
           set -euo pipefail
-          expected="e032b5b8fcad2bafe3e6a45b659a8758e69c02bf2818e89cce8e6dc3bffd1932"
+          expected="e9ad2bd3907c92119314e10599d8076f9b9fe454aa2518e27ba823e340166f3a"
           archive=""
-          for candidate in LumaGallery_V0.1.0_B026_Source*.zip; do
+          for candidate in LumaGallery_V0.1.0_B026.5_Source*.zip; do
             [[ -f "$candidate" && ! -L "$candidate" ]] || continue
             actual=$(sha256sum < "$candidate" | cut -d' ' -f1)
             if [[ "$actual" == "$expected" ]]; then
@@ -49,7 +49,7 @@ jobs:
             fi
           done
           if [[ -z "$archive" ]]; then
-            echo "::error::Upload the unchanged LumaGallery_V0.1.0_B026_Source.zip at the repository root. No matching B026 archive was found."
+            echo "::error::Upload the unchanged LumaGallery_V0.1.0_B026.5_Source.zip at the repository root. No matching B026.5 archive was found."
             exit 1
           fi
           mkdir -p "$RUNNER_TEMP/luma"
@@ -152,7 +152,7 @@ jobs:
               print("No UI test reports were produced. Check the first failed build step.")
               raise SystemExit(0)
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
-              print("## B026 UI checks", file=out)
+              print("## B026.5 UI checks", file=out)
               print("| Test group | Run | Failed | Skipped |\n|---|---:|---:|---:|", file=out)
               failures = []
               for suite in suites:
@@ -234,13 +234,13 @@ jobs:
           cd "$LUMA_PROJECT"
           gradle --no-daemon --stacktrace --max-workers=3 :app:testReleaseUnitTest :app:assembleRelease
           mkdir -p "$RUNNER_TEMP/output"
-          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B026.apk"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B026.apk" | tee "$RUNNER_TEMP/output/SIGNING-CERTIFICATE.txt"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B026.5.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B026.5.apk" | tee "$RUNNER_TEMP/output/SIGNING-CERTIFICATE.txt"
           expected="$(cat "$RUNNER_TEMP/luma-cert.sha256")"
           actual="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/output/SIGNING-CERTIFICATE.txt" | tr 'A-F' 'a-f')"
           test -n "$actual" && test "$expected" = "$actual" || { echo '::error::APK certificate does not match the permanent signing key'; exit 1; }
           cd "$RUNNER_TEMP/output"
-          sha256sum LumaGallery_V0.1.0_B026.apk > SHA256SUMS.txt
+          sha256sum LumaGallery_V0.1.0_B026.5.apk > SHA256SUMS.txt
 
       - name: Remove temporary signing key
         if: always()
@@ -249,7 +249,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: LumaGallery-V0.1.0-B026
+          name: LumaGallery-V0.1.0-B026.5
           path: ${{ runner.temp }}/output/*
           if-no-files-found: error
           retention-days: 30
@@ -267,6 +267,5 @@ jobs:
 
       - name: Build summary
         run: |
-          echo '## Luma Gallery 0.1.0 B026' >> "$GITHUB_STEP_SUMMARY"
+          echo '## Luma Gallery 0.1.0 B026.5' >> "$GITHUB_STEP_SUMMARY"
           echo 'Download the signed APK from Artifacts.' >> "$GITHUB_STEP_SUMMARY"
-
