@@ -38,7 +38,7 @@ jobs:
       - name: Verify and unpack B026.5 source
         run: |
           set -euo pipefail
-          expected="e9ad2bd3907c92119314e10599d8076f9b9fe454aa2518e27ba823e340166f3a"
+          expected="623ca874deabdf7d9523abc06b1f3c80d19291314722c28c8d0ba86a58d9afe9"
           archive=""
           for candidate in LumaGallery_V0.1.0_B026.5_Source*.zip; do
             [[ -f "$candidate" && ! -L "$candidate" ]] || continue
@@ -269,3 +269,4 @@ jobs:
         run: |
           echo '## Luma Gallery 0.1.0 B026.5' >> "$GITHUB_STEP_SUMMARY"
           echo 'Download the signed APK from Artifacts.' >> "$GITHUB_STEP_SUMMARY"
+
