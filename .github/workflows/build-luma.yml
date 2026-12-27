@@ -1,11 +1,11 @@
-name: Luma Gallery B028 · signed Android build
+name: Luma Gallery B029 · signed Android build
 
 on:
   push:
     branches: [main]
     paths:
-      - 'LumaGallery_V0.1.0_B028_Source*.zip'
-      - '.github/workflows/build-luma-b028.yml'
+      - 'LumaGallery_V0.1.0_B029_Source*.zip'
+      - '.github/workflows/build-luma-b029.yml'
       - '.github/workflows/build-luma.yml'
   workflow_dispatch:
     inputs:
@@ -46,12 +46,12 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Verify and unpack B028 source
+      - name: Verify and unpack B029 source
         run: |
           set -euo pipefail
-          expected="c7835262e842b90d1986a41b67bb3f1f6d0a27808e4593be8d43d12fa7d7b693"
+          expected="69ae5a8eda3b43488abbc6e516ff799674d94e09a7a7a3ba7267a073514bb7b9"
           archive=""
-          for candidate in LumaGallery_V0.1.0_B028_Source*.zip; do
+          for candidate in LumaGallery_V0.1.0_B029_Source*.zip; do
             [[ -f "$candidate" && ! -L "$candidate" ]] || continue
             actual=$(sha256sum < "$candidate" | cut -d' ' -f1)
             if [[ "$actual" == "$expected" ]]; then
@@ -60,7 +60,7 @@ jobs:
             fi
           done
           if [[ -z "$archive" ]]; then
-            echo "::error::Upload the unchanged LumaGallery_V0.1.0_B028_Source.zip at the repository root. No matching B028 archive was found."
+            echo "::error::Upload the unchanged LumaGallery_V0.1.0_B029_Source.zip at the repository root. No matching B029 archive was found."
             exit 1
           fi
           mkdir -p "$RUNNER_TEMP/luma"
@@ -106,6 +106,12 @@ jobs:
           test -s "$RUNNER_TEMP/luma/app/src/main/assets/people/mobile_face.tflite"
           test -s "$RUNNER_TEMP/luma/app/src/main/assets/people/LICENSE"
           test -s "$RUNNER_TEMP/luma/app/src/main/assets/licenses/LGPL-2.1"
+          test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/Director.kt"
+          test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/EditPanels.kt"
+          test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/EditTracks.kt"
+          test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/StudioDraft.kt"
+          test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/ClipFrames.kt"
+          test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/GlassPopups.kt"
           for asset in snow_peak olive_room bloom; do
             test -s "$RUNNER_TEMP/luma/app/src/main/res/drawable-nodpi/$asset.webp"
           done
@@ -177,7 +183,7 @@ jobs:
               print("No UI test reports were produced. Check the first failed build step.")
               raise SystemExit(0)
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
-              print("## B028 UI checks", file=out)
+              print("## B029 UI checks", file=out)
               print("| Test group | Run | Failed | Skipped |\n|---|---:|---:|---:|", file=out)
               failures = []
               for suite in suites:
@@ -260,13 +266,13 @@ jobs:
           cd "$LUMA_PROJECT"
           gradle --no-daemon --stacktrace --max-workers=3 "-PlumaAbi=$LUMA_ABI" :app:testReleaseUnitTest :app:assembleRelease
           mkdir -p "$RUNNER_TEMP/output"
-          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B028.apk"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B028.apk" | tee "$RUNNER_TEMP/output/SIGNING-CERTIFICATE.txt"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B029.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B029.apk" | tee "$RUNNER_TEMP/output/SIGNING-CERTIFICATE.txt"
           expected="$(cat "$RUNNER_TEMP/luma-cert.sha256")"
           actual="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/output/SIGNING-CERTIFICATE.txt" | tr 'A-F' 'a-f')"
           test -n "$actual" && test "$expected" = "$actual" || { echo '::error::APK certificate does not match the permanent signing key'; exit 1; }
           cd "$RUNNER_TEMP/output"
-          sha256sum LumaGallery_V0.1.0_B028.apk > SHA256SUMS.txt
+          sha256sum LumaGallery_V0.1.0_B029.apk > SHA256SUMS.txt
 
       - name: Remove temporary signing key
         if: always()
@@ -275,7 +281,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: LumaGallery-V0.1.0-B028
+          name: LumaGallery-V0.1.0-B029
           path: ${{ runner.temp }}/output/*
           if-no-files-found: error
           retention-days: 30
@@ -293,6 +299,6 @@ jobs:
 
       - name: Build summary
         run: |
-          echo '## Luma Gallery 0.1.0 B028' >> "$GITHUB_STEP_SUMMARY"
+          echo '## Luma Gallery 0.1.0 B029' >> "$GITHUB_STEP_SUMMARY"
           echo 'Download the signed APK from Artifacts.' >> "$GITHUB_STEP_SUMMARY"
 
