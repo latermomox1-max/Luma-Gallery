@@ -1,4 +1,4 @@
-name: Luma Gallery B031 Fix 1 · signed Android build
+name: Luma Gallery B031 Fix 2 · signed Android build
 
 on:
   push:
@@ -6,7 +6,7 @@ on:
     paths:
       - 'LumaGallery_V0.1.0_B031_Source*.zip'
       - '.github/workflows/build-luma-b031.yml'
-      - '.github/workflows/build-luma-b031-fix1.yml'
+      - '.github/workflows/build-luma-b031-fix2.yml'
       - '.github/workflows/build-luma.yml'
   workflow_dispatch:
     inputs:
@@ -288,7 +288,7 @@ jobs:
           studio=true
           if [ "$LUMA_EDITION" = Gallery-only ]; then studio=false; fi
           echo "Edition $LUMA_EDITION · $LUMA_ABI" >> "$GITHUB_STEP_SUMMARY"
-          gradle --no-daemon --stacktrace --max-workers=3 "-PlumaAbi=$LUMA_ABI" "-PlumaEditor=$studio"  :app:testReleaseUnitTest :app:assembleRelease
+          gradle --no-daemon --stacktrace --max-workers=1 -Dorg.gradle.parallel=false '-Dorg.gradle.jvmargs=-Xmx6g -Dfile.encoding=UTF-8' "-PlumaAbi=$LUMA_ABI" "-PlumaEditor=$studio"  :app:testReleaseUnitTest :app:assembleRelease
           mkdir -p "$RUNNER_TEMP/output"
           cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B031-$LUMA_EDITION-$LUMA_ABI.apk"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B031-$LUMA_EDITION-$LUMA_ABI.apk" | tee "$RUNNER_TEMP/output/SIGNING-CERTIFICATE.txt"
