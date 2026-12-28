@@ -1,11 +1,11 @@
-name: Luma Gallery B030 · signed Android build
+name: Luma Gallery B031 · signed Android build
 
 on:
   push:
     branches: [main]
     paths:
-      - 'LumaGallery_V0.1.0_B030_Source*.zip'
-      - '.github/workflows/build-luma-b030.yml'
+      - 'LumaGallery_V0.1.0_B031_Source*.zip'
+      - '.github/workflows/build-luma-b031.yml'
       - '.github/workflows/build-luma.yml'
   workflow_dispatch:
     inputs:
@@ -18,7 +18,14 @@ on:
           - armeabi-v7a
           - x86_64
           - x86
-        default: universal
+        default: arm64-v8a
+      edition:
+        description: Choose which features to package
+        type: choice
+        options:
+          - Full
+          - Gallery-only
+        default: Full
 
 permissions:
   contents: read
@@ -46,12 +53,12 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Verify and unpack B030 source
+      - name: Verify and unpack B031 source
         run: |
           set -euo pipefail
-          expected="39a4d65200ea267e154d527f6eb43103c5f0be61b5d357d72793300326d632f6"
+          expected="a9f71854773fd85daca9a9c13c2192794f611b8bb5448ca5ac55a17b04d3eb39"
           archive=""
-          for candidate in LumaGallery_V0.1.0_B030_Source*.zip; do
+          for candidate in LumaGallery_V0.1.0_B031_Source*.zip; do
             [[ -f "$candidate" && ! -L "$candidate" ]] || continue
             actual=$(sha256sum < "$candidate" | cut -d' ' -f1)
             if [[ "$actual" == "$expected" ]]; then
@@ -60,7 +67,7 @@ jobs:
             fi
           done
           if [[ -z "$archive" ]]; then
-            echo "::error::Upload the unchanged LumaGallery_V0.1.0_B030_Source.zip at the repository root. No matching B030 archive was found."
+            echo "::error::Upload the unchanged LumaGallery_V0.1.0_B031_Source.zip at the repository root. No matching B031 archive was found."
             exit 1
           fi
           mkdir -p "$RUNNER_TEMP/luma"
@@ -84,10 +91,10 @@ jobs:
           test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/VideoBookmark.kt"
           test -s "$RUNNER_TEMP/luma/app/src/main/res/layout/wall_slide.xml"
           test -s "$RUNNER_TEMP/luma/app/src/main/res/layout/luma_editorial.xml"
-          test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/MovieProject.kt"
+          test -s "$RUNNER_TEMP/luma/app/src/studio/java/org/lumagallery/app/MovieProject.kt"
           test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/SettingsIndex.kt"
           test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/People.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/Develop.kt"
+          test -s "$RUNNER_TEMP/luma/app/src/studio/java/org/lumagallery/app/Develop.kt"
           test -s "$RUNNER_TEMP/luma/app/src/main/res/layout/luma_wide.xml"
           test -s "$RUNNER_TEMP/luma/app/src/main/res/layout/luma_tall.xml"
           test -s "$RUNNER_TEMP/luma/app/src/main/res/layout/wall_hinge.xml"
@@ -95,27 +102,35 @@ jobs:
           test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/Organizer.kt"
           test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/Cutout.kt"
           test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/AlbumTransfer.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/Collage.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/LayerTools.kt"
+          test -s "$RUNNER_TEMP/luma/app/src/studio/java/org/lumagallery/app/Collage.kt"
+          test -s "$RUNNER_TEMP/luma/app/src/studio/java/org/lumagallery/app/LayerTools.kt"
           test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/ListeningService.kt"
           test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/PeopleEngine.kt"
           test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/CompatibilityPlayer.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/EditTimeline.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/SoundWave.kt"
+          test -s "$RUNNER_TEMP/luma/app/src/studio/java/org/lumagallery/app/EditTimeline.kt"
+          test -s "$RUNNER_TEMP/luma/app/src/studio/java/org/lumagallery/app/SoundWave.kt"
           test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/SeekFrame.kt"
           test -s "$RUNNER_TEMP/luma/app/src/main/assets/people/mobile_face.tflite"
           test -s "$RUNNER_TEMP/luma/app/src/main/assets/people/LICENSE"
           test -s "$RUNNER_TEMP/luma/app/src/main/assets/licenses/LGPL-2.1"
-          test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/Director.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/EditPanels.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/EditTracks.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/StudioDraft.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/ClipFrames.kt"
+          test -s "$RUNNER_TEMP/luma/app/src/studio/java/org/lumagallery/app/Director.kt"
+          test -s "$RUNNER_TEMP/luma/app/src/studio/java/org/lumagallery/app/EditPanels.kt"
+          test -s "$RUNNER_TEMP/luma/app/src/studio/java/org/lumagallery/app/EditTracks.kt"
+          test -s "$RUNNER_TEMP/luma/app/src/studio/java/org/lumagallery/app/StudioDraft.kt"
+          test -s "$RUNNER_TEMP/luma/app/src/studio/java/org/lumagallery/app/ClipFrames.kt"
           test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/GlassPopups.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/TimelineModel.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/TimelineInput.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/CanvasInput.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/CaptionBar.kt"
+          test -s "$RUNNER_TEMP/luma/app/src/studio/java/org/lumagallery/app/TimelineModel.kt"
+          test -s "$RUNNER_TEMP/luma/app/src/studio/java/org/lumagallery/app/TimelineInput.kt"
+          test -s "$RUNNER_TEMP/luma/app/src/studio/java/org/lumagallery/app/CanvasInput.kt"
+          test -s "$RUNNER_TEMP/luma/app/src/studio/java/org/lumagallery/app/CaptionBar.kt"
+          test -s "$RUNNER_TEMP/luma/app/src/studio/java/org/lumagallery/app/EditorHome.kt"
+          test -s "$RUNNER_TEMP/luma/app/src/studio/java/org/lumagallery/app/MovieSurface.kt"
+          test -s "$RUNNER_TEMP/luma/app/src/studio/java/org/lumagallery/app/Chroma.kt"
+          test -s "$RUNNER_TEMP/luma/app/src/studio/java/org/lumagallery/app/CurvePad.kt"
+          test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/StudioSpace.kt"
+          test -s "$RUNNER_TEMP/luma/app/icons.pro"
+          test -s "$RUNNER_TEMP/luma/app/src/themeTest/java/org/lumagallery/app/Update31ThemeFlowTest.kt"
+          test -s "$RUNNER_TEMP/luma/app/src/gallery/java/org/lumagallery/app/GalleryOnly.kt"
           for asset in snow_peak olive_room bloom; do
             test -s "$RUNNER_TEMP/luma/app/src/main/res/drawable-nodpi/$asset.webp"
           done
@@ -187,7 +202,7 @@ jobs:
               print("No UI test reports were produced. Check the first failed build step.")
               raise SystemExit(0)
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
-              print("## B030 UI checks", file=out)
+              print("## B031 UI checks", file=out)
               print("| Test group | Run | Failed | Skipped |\n|---|---:|---:|---:|", file=out)
               failures = []
               for suite in suites:
@@ -261,22 +276,26 @@ jobs:
 
       - name: Test and compile
         env:
-          LUMA_ABI: ${{ inputs.architecture || 'universal' }}
+          LUMA_EDITION: ${{ inputs.edition || 'Full' }}
+          LUMA_ABI: ${{ inputs.architecture || 'arm64-v8a' }}
           LUMA_KEYSTORE_PASSWORD: ${{ secrets.LUMA_KEYSTORE_PASSWORD }}
           LUMA_KEY_ALIAS: ${{ secrets.LUMA_KEY_ALIAS }}
           LUMA_KEY_PASSWORD: ${{ secrets.LUMA_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           cd "$LUMA_PROJECT"
-          gradle --no-daemon --stacktrace --max-workers=3 "-PlumaAbi=$LUMA_ABI" :app:testReleaseUnitTest :app:assembleRelease
+          studio=true
+          if [ "$LUMA_EDITION" = Gallery-only ]; then studio=false; fi
+          echo "Edition $LUMA_EDITION · $LUMA_ABI" >> "$GITHUB_STEP_SUMMARY"
+          gradle --no-daemon --stacktrace --max-workers=3 "-PlumaAbi=$LUMA_ABI" "-PlumaEditor=$studio"  :app:testReleaseUnitTest :app:assembleRelease
           mkdir -p "$RUNNER_TEMP/output"
-          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B030.apk"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B030.apk" | tee "$RUNNER_TEMP/output/SIGNING-CERTIFICATE.txt"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B031-$LUMA_EDITION-$LUMA_ABI.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B031-$LUMA_EDITION-$LUMA_ABI.apk" | tee "$RUNNER_TEMP/output/SIGNING-CERTIFICATE.txt"
           expected="$(cat "$RUNNER_TEMP/luma-cert.sha256")"
           actual="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/output/SIGNING-CERTIFICATE.txt" | tr 'A-F' 'a-f')"
           test -n "$actual" && test "$expected" = "$actual" || { echo '::error::APK certificate does not match the permanent signing key'; exit 1; }
           cd "$RUNNER_TEMP/output"
-          sha256sum LumaGallery_V0.1.0_B030.apk > SHA256SUMS.txt
+          sha256sum LumaGallery_V0.1.0_B031-$LUMA_EDITION-$LUMA_ABI.apk > SHA256SUMS.txt
 
       - name: Remove temporary signing key
         if: always()
@@ -285,7 +304,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: LumaGallery-V0.1.0-B030
+          name: LumaGallery-V0.1.0-B031-${{ inputs.edition || 'Full' }}-${{ inputs.architecture || 'arm64-v8a' }}
           path: ${{ runner.temp }}/output/*
           if-no-files-found: error
           retention-days: 30
@@ -303,6 +322,6 @@ jobs:
 
       - name: Build summary
         run: |
-          echo '## Luma Gallery 0.1.0 B030' >> "$GITHUB_STEP_SUMMARY"
+          echo '## Luma Gallery 0.1.0 B031' >> "$GITHUB_STEP_SUMMARY"
           echo 'Download the signed APK from Artifacts.' >> "$GITHUB_STEP_SUMMARY"
 
