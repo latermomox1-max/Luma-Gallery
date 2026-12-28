@@ -1,4 +1,4 @@
-name: Luma Gallery B031 · signed Android build
+name: Luma Gallery B031 Fix 1 · signed Android build
 
 on:
   push:
@@ -6,6 +6,7 @@ on:
     paths:
       - 'LumaGallery_V0.1.0_B031_Source*.zip'
       - '.github/workflows/build-luma-b031.yml'
+      - '.github/workflows/build-luma-b031-fix1.yml'
       - '.github/workflows/build-luma.yml'
   workflow_dispatch:
     inputs:
@@ -56,7 +57,7 @@ jobs:
       - name: Verify and unpack B031 source
         run: |
           set -euo pipefail
-          expected="a9f71854773fd85daca9a9c13c2192794f611b8bb5448ca5ac55a17b04d3eb39"
+          expected="bcc06d0e35bb40bdfe3632c450920aea0f5f5a74950736ad4106c6287c0c9436"
           archive=""
           for candidate in LumaGallery_V0.1.0_B031_Source*.zip; do
             [[ -f "$candidate" && ! -L "$candidate" ]] || continue
@@ -67,7 +68,7 @@ jobs:
             fi
           done
           if [[ -z "$archive" ]]; then
-            echo "::error::Upload the unchanged LumaGallery_V0.1.0_B031_Source.zip at the repository root. No matching B031 archive was found."
+            echo "::error::Upload the unchanged LumaGallery_V0.1.0_B031_Source_Fix1.zip at the repository root. No matching B031 archive was found."
             exit 1
           fi
           mkdir -p "$RUNNER_TEMP/luma"
