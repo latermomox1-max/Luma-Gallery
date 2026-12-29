@@ -1,4 +1,4 @@
-name: Luma Gallery B032 · signed Android build
+name: Luma Gallery B032 Fix 1 · signed Android build
 
 on:
   push:
@@ -6,6 +6,7 @@ on:
     paths:
       - 'LumaGallery_V0.1.0_B032_Source*.zip'
       - '.github/workflows/build-luma-b032.yml'
+      - '.github/workflows/build-luma-b032-fix1.yml'
       - '.github/workflows/build-luma.yml'
   workflow_dispatch:
     inputs:
@@ -65,22 +66,71 @@ jobs:
       - name: Verify and unpack B032 source
         run: |
           set -euo pipefail
-          expected="60fcdc8148c4851397b9786bc0d9106e4f77af30d67179da9be86c70fdd58def"
+          expected="c4ccab81369e95115d7d355c90e94fe3afc926dce98b0508bc22978124fd0681"
+          original="60fcdc8148c4851397b9786bc0d9106e4f77af30d67179da9be86c70fdd58def"
+          needs_patch=false
           archive=""
           for candidate in LumaGallery_V0.1.0_B032_Source*.zip; do
             [[ -f "$candidate" && ! -L "$candidate" ]] || continue
             actual=$(sha256sum < "$candidate" | cut -d' ' -f1)
             if [[ "$actual" == "$expected" ]]; then
               archive="$candidate"
+              needs_patch=false
               break
+            elif [[ "$actual" == "$original" ]]; then
+              archive="$candidate"
+              needs_patch=true
             fi
           done
           if [[ -z "$archive" ]]; then
-            echo "::error::Upload the unchanged LumaGallery_V0.1.0_B032_Source.zip at the repository root. No matching B032 archive was found."
+            echo "::error::Upload the unchanged B032 or B032 Fix 1 source ZIP at the repository root. No matching B032 archive was found."
             exit 1
           fi
           mkdir -p "$RUNNER_TEMP/luma"
           unzip -q "$archive" -d "$RUNNER_TEMP/luma"
+          # Support an already-uploaded B032 ZIP. Only the phone regression test changes.
+          # Apply the exact same change shipped in Fix 1, inside the temporary build tree.
+          if [[ "$needs_patch" == true ]]; then
+            patch -d "$RUNNER_TEMP/luma" --batch --forward --fuzz=0 -p1 <<'CAPTION_TEST'
+          --- a/app/src/themeTest/java/org/lumagallery/app/Update29ThemeFlowTest.kt
+          +++ b/app/src/themeTest/java/org/lumagallery/app/Update29ThemeFlowTest.kt
+          @@ -141,13 +141,31 @@
+                   ui.onNodeWithText("Apply").performClick()
+                   settle()
+          +        // Text shows labelled strips. Home uses a compact track overview instead.
+          +        fun assertCaptionStrip(){
+          +            ui.onNodeWithTag("row-Visual-0",useUnmergedTree=true).assertIsDisplayed()
+          +            ui.onNodeWithText("Afternoon").assertIsDisplayed()
+          +        }
+          +        fun assertCaptionInOverview(){
+          +            ui.onNodeWithTag("track-overview",useUnmergedTree=true).assertIsDisplayed()
+          +            ui.onNodeWithTag("row-Visual-0",useUnmergedTree=true).assertDoesNotExist()
+          +            ui.onNodeWithTag("movie-canvas").assertIsDisplayed().assert(hasStateDescription("Visible layers: 1"))
+          +        }
+          +        assertCaptionStrip()
+                   ui.onNodeWithContentDescription("Apply tool").performClick()
+                   settle()
+          -        ui.onNodeWithText("Afternoon").assertIsDisplayed()
+          +        assertCaptionInOverview()
+                   ui.onNodeWithContentDescription("Undo").performClick()
+                   settle()
+          +        ui.onNodeWithTag("track-overview",useUnmergedTree=true).assertDoesNotExist()
+          +        ui.onNodeWithTag("movie-canvas").assertIsDisplayed().assert(hasStateDescription("No visible layers"))
+                   ui.onNodeWithText("Afternoon").assertDoesNotExist()
+                   ui.onNodeWithContentDescription("Redo").performClick()
+                   settle()
+          -        ui.onNodeWithText("Afternoon").assertIsDisplayed()
+          +        assertCaptionInOverview()
+          +        ui.onNodeWithText("Text").performClick()
+          +        settle()
+          +        assertCaptionStrip()
+          +        ui.onNodeWithContentDescription("Apply tool").performClick()
+          +        settle()
+                   back()
+                   ui.onNodeWithText("Keep draft").assertIsDisplayed()
+          CAPTION_TEST
+          fi
+          echo "1684c3de4e6549b6cd6e9f03f3df9ca852affadd22487f17bc0e14c57d1fade4  $RUNNER_TEMP/luma/app/src/themeTest/java/org/lumagallery/app/Update29ThemeFlowTest.kt" | sha256sum --check
           test -f "$RUNNER_TEMP/luma/settings.gradle.kts"
           test -f "$RUNNER_TEMP/luma/app/src/main/AndroidManifest.xml"
           test -f "$RUNNER_TEMP/luma/app/src/test/java/org/lumagallery/app/GalleryMotionTest.kt"
@@ -311,36 +361,4 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B032-$LUMA_EDITION-$LUMA_ABI.apk"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B032-$LUMA_EDITION-$LUMA_ABI.apk" | tee "$RUNNER_TEMP/output/SIGNING-CERTIFICATE.txt"
           expected="$(cat "$RUNNER_TEMP/luma-cert.sha256")"
-          actual="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/output/SIGNING-CERTIFICATE.txt" | tr 'A-F' 'a-f')"
-          test -n "$actual" && test "$expected" = "$actual" || { echo '::error::APK certificate does not match the permanent signing key'; exit 1; }
-          cd "$RUNNER_TEMP/output"
-          sha256sum LumaGallery_V0.1.0_B032-$LUMA_EDITION-$LUMA_ABI.apk > SHA256SUMS.txt
-
-      - name: Remove temporary signing key
-        if: always()
-        run: rm -f "$RUNNER_TEMP/luma-signing.p12"
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: LumaGallery-V0.1.0-B032-${{ inputs.edition || 'Full' }}-${{ inputs.architecture || 'arm64-v8a' }}
-          path: ${{ runner.temp }}/output/*
-          if-no-files-found: error
-          retention-days: 30
-
-      - name: Upload test reports
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: Luma-unit-test-results
-          path: |
-            ${{ runner.temp }}/luma/app/build/test-results/testReleaseUnitTest/
-            ${{ runner.temp }}/luma/app/build/test-results/testDebugUnitTest/
-            ${{ runner.temp }}/luma/app/build/reports/tests/testDebugUnitTest/
-          if-no-files-found: ignore
-
-      - name: Build summary
-        run: |
-          echo '## Luma Gallery 0.1.0 B032' >> "$GITHUB_STEP_SUMMARY"
-          echo 'Download the signed APK from Artifacts.' >> "$GITHUB_STEP_SUMMARY"
-
+      
