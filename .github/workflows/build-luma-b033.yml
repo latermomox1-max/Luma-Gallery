@@ -1,12 +1,11 @@
-name: Luma Gallery B033 Fix 1 - Download APK
+name: Luma Gallery B033 Fix 2 - Download APK
 
 on:
   push:
     branches: [main]
     paths:
       - 'LumaGallery_V0.1.0_B033_Source*.zip'
-      - '.github/workflows/build-luma-b033-fix1.yml'
-      - '.github/workflows/build-luma.yml'
+      - '.github/workflows/build-luma-b033.yml'
   workflow_dispatch:
     inputs:
       architecture:
@@ -60,7 +59,7 @@ jobs:
           set -euo pipefail
           file="${REF#"$GITHUB_REPOSITORY"/}"
           file="${file%@*}"
-          if ! grep -Eq '^# END B033 FIX 1[[:space:]]*$' "$file"; then
+          if ! grep -Eq '^# END B033 FIX 2[[:space:]]*$' "$file"; then
             echo "::error::Incomplete workflow. Replace the whole file before rebuilding."
             exit 1
           fi
@@ -74,10 +73,10 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Verify and unpack B033 Fix 1 source
+      - name: Verify and unpack B033 Fix 2 source
         run: |
           set -euo pipefail
-          expected="76f0dc9354d2767d271e6e2e5da7cd8d3ddca967a25032722a88b0fb7e2b8a83"
+          expected="a159e9febb57f189c81a301102b21bd8bd8619cac0f389314f937a6d41a18aeb"
           archive=""
           for candidate in LumaGallery_V0.1.0_B033_Source*.zip; do
             [[ -f "$candidate" && ! -L "$candidate" ]] || continue
@@ -87,7 +86,7 @@ jobs:
             fi
           done
           if [[ -z "$archive" ]]; then
-            echo "::error::Upload the unchanged LumaGallery_V0.1.0_B033_Source_Fix1.zip at the repository root."
+            echo "::error::Upload the unchanged LumaGallery_V0.1.0_B033_Source_Fix2.zip at the repository root."
             exit 1
           fi
           mkdir -p "$RUNNER_TEMP/luma"
@@ -221,14 +220,14 @@ jobs:
           echo "Edition $LUMA_EDITION · $LUMA_ABI" >> "$GITHUB_STEP_SUMMARY"
           gradle --no-daemon --stacktrace --max-workers=1 -Dorg.gradle.parallel=false '-Dorg.gradle.jvmargs=-Xmx6g -Dfile.encoding=UTF-8' "-PlumaAbi=$LUMA_ABI" "-PlumaEditor=$studio"  :app:testReleaseUnitTest :app:assembleRelease
           mkdir -p "$RUNNER_TEMP/output"
-          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B033-Fix1-$LUMA_EDITION-$LUMA_ABI.apk"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B033-Fix1-$LUMA_EDITION-$LUMA_ABI.apk" | tee "$RUNNER_TEMP/output/SIGNING-CERTIFICATE.txt"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B033-Fix2-$LUMA_EDITION-$LUMA_ABI.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B033-Fix2-$LUMA_EDITION-$LUMA_ABI.apk" | tee "$RUNNER_TEMP/output/SIGNING-CERTIFICATE.txt"
           expected="$(cat "$RUNNER_TEMP/luma-cert.sha256")"
           actual="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/output/SIGNING-CERTIFICATE.txt" | tr 'A-F' 'a-f')"
           test -n "$actual" && test "$expected" = "$actual" || { echo '::error::APK certificate does not match the permanent signing key'; exit 1; }
           cd "$RUNNER_TEMP/output"
-          test -s "LumaGallery_V0.1.0_B033-Fix1-$LUMA_EDITION-$LUMA_ABI.apk"
-          sha256sum LumaGallery_V0.1.0_B033-Fix1-$LUMA_EDITION-$LUMA_ABI.apk > SHA256SUMS.txt
+          test -s "LumaGallery_V0.1.0_B033-Fix2-$LUMA_EDITION-$LUMA_ABI.apk"
+          sha256sum LumaGallery_V0.1.0_B033-Fix2-$LUMA_EDITION-$LUMA_ABI.apk > SHA256SUMS.txt
 
       - name: Remove temporary signing key
         if: always()
@@ -238,7 +237,7 @@ jobs:
         id: apk
         uses: actions/upload-artifact@v4
         with:
-          name: LumaGallery-V0.1.0-B033-Fix1-${{ inputs.edition || 'Full' }}-${{ inputs.architecture || 'arm64-v8a' }}
+          name: LumaGallery-V0.1.0-B033-Fix2-${{ inputs.edition || 'Full' }}-${{ inputs.architecture || 'arm64-v8a' }}
           path: |
             ${{ runner.temp }}/output/*.apk
             ${{ runner.temp }}/output/SHA256SUMS.txt
@@ -256,7 +255,7 @@ jobs:
             echo "::error::No APK download receipt returned by GitHub."
             exit 1
           fi
-          echo "## [Download Luma Gallery B033 Fix 1 APK (ZIP)]($URL)" >> "$GITHUB_STEP_SUMMARY"
+          echo "## [Download Luma Gallery B033 Fix 2 APK (ZIP)]($URL)" >> "$GITHUB_STEP_SUMMARY"
           echo "Extract the ZIP and open the APK to install the update." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload test reports
@@ -282,7 +281,7 @@ jobs:
               print("No UI test reports were produced. Check the first failed build step.")
               raise SystemExit(0)
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
-              print("## B033 Fix 1 UI checks", file=out)
+              print("## B033 Fix 2 UI checks", file=out)
               print("| Test group | Run | Failed | Skipped |\n|---|---:|---:|---:|", file=out)
               failures = []
               for suite in suites:
@@ -304,4 +303,4 @@ jobs:
                   print("Full reports are in the Luma-unit-test-results artifact.", file=out)
           PY
 
-# END B033 FIX 1
+# END B033 FIX 2
