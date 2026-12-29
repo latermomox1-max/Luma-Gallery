@@ -1,0 +1,306 @@
+name: Luma Gallery B034 - Download APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'LumaGallery_V0.1.0_B034_Source*.zip'
+      - '.github/workflows/build-luma-b034.yml'
+  workflow_dispatch:
+    inputs:
+      architecture:
+        description: APK architecture
+        type: choice
+        options:
+          - universal
+          - arm64-v8a
+          - armeabi-v7a
+          - x86_64
+          - x86
+        default: arm64-v8a
+      drive:
+        description: Include Google Drive sign-in and encrypted backup (requires Android OAuth registration)
+        type: choice
+        options:
+          - Enabled
+          - Offline
+        default: Enabled
+      edition:
+        description: Choose which features to package
+        type: choice
+        options:
+          - Full
+          - Gallery-only
+        default: Full
+
+permissions:
+  contents: read
+
+concurrency:
+  group: luma-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      ORG_GRADLE_PROJECT_lumaDrive: ${{ inputs.drive == 'Offline' && 'false' || 'true' }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Verify workflow is complete
+        env:
+          REF: ${{ github.workflow_ref }}
+        run: |
+          set -euo pipefail
+          file="${REF#"$GITHUB_REPOSITORY"/}"
+          file="${file%@*}"
+          if ! grep -Eq '^# END B034[[:space:]]*$' "$file"; then
+            echo "::error::Incomplete workflow. Replace the whole file before rebuilding."
+            exit 1
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Verify and unpack B034 source
+        run: |
+          set -euo pipefail
+          expected="6e85866f6531e6bc7789077243e8b198a509a466b1282fba00eb80edfe33600a"
+          archive=""
+          for candidate in LumaGallery_V0.1.0_B034_Source*.zip; do
+            [[ -f "$candidate" && ! -L "$candidate" ]] || continue
+            if [[ "$(sha256sum < "$candidate" | cut -d' ' -f1)" == "$expected" ]]; then
+              archive="$candidate"
+              break
+            fi
+          done
+          if [[ -z "$archive" ]]; then
+            echo "::error::Upload the unchanged LumaGallery_V0.1.0_B034_Source.zip at the repository root."
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/luma"
+          unzip -q "$archive" -d "$RUNNER_TEMP/luma"
+          test -f "$RUNNER_TEMP/luma/settings.gradle.kts"
+          test -f "$RUNNER_TEMP/luma/app/src/main/AndroidManifest.xml"
+          echo "LUMA_PROJECT=$RUNNER_TEMP/luma" >> "$GITHUB_ENV"
+
+      - name: Set up Android SDK command-line tools
+        uses: android-actions/setup-android@v4
+        with:
+          packages: ''
+
+      - name: Install Android SDK
+        run: |
+          set -euo pipefail
+          command -v sdkmanager
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          test -f "$ANDROID_HOME/platforms/android-35/android.jar"
+          test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
+
+      - name: Cache Android runtime jars for UI tests
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/luma-runtimes
+          key: robolectric-4.14.1-i7-api30-34-35-v1
+
+      - name: Verify Android 11, 14 and 15 test runtimes
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/luma-runtimes"
+          mkdir -p "$dir"
+          cd "$dir"
+          fetch_runtime() {
+            local version="$1" digest="$2" file="android-all-instrumented-$1.jar"
+            local path="org/robolectric/android-all-instrumented/$1/$file"
+            if [[ -f "$file" ]] && echo "$digest  $file" | sha256sum --check --status; then
+              echo "Verified cached $version"
+              return
+            fi
+            for repo in https://repo.maven.apache.org/maven2 https://maven-central.storage-download.googleapis.com/maven2; do
+              if curl -fLsS --retry 3 --retry-delay 4 --retry-all-errors --connect-timeout 15 --max-time 180 --retry-max-time 240 "$repo/$path" -o "$file.part" &&
+                 echo "$digest  $file.part" | sha256sum --check; then
+                mv "$file.part" "$file"
+                return
+              fi
+              rm -f "$file.part"
+            done
+            echo "::error::Unable to download and verify Robolectric $version from either Maven mirror."
+            exit 1
+          }
+          fetch_runtime 11-robolectric-6757853-i7 7f4accae465a47e75e7591877b98e71fb982a908cffc4ba4b3ca0319cb6a0a10
+          fetch_runtime 14-robolectric-10818077-i7 3fdac2d463f431c6b8d83b9d0ca739e795de75fffedee648c6761bd4bd864701
+          fetch_runtime 15-robolectric-12650502-i7 33c2d7cc4186d4605269d5d411fa1818972c5b30a9f70bfbbd3d430b076af52f
+
+      - name: Check themes, transitions, studio, file safety, playback and widgets
+        run: |
+          set -euo pipefail
+          cd "$LUMA_PROJECT"
+          gradle --no-daemon --stacktrace --max-workers=3 -Drobolectric.dependency.dir="$RUNNER_TEMP/luma-runtimes" -PthemeTests=true :app:testDebugUnitTest --tests '*ThemeFlowTest*' --tests '*LumaContinuityTest*'
+
+      - name: Configure required permanent signing
+        env:
+          LUMA_KEYSTORE_BASE64: ${{ secrets.LUMA_KEYSTORE_BASE64 }}
+          LUMA_KEYSTORE_PASSWORD: ${{ secrets.LUMA_KEYSTORE_PASSWORD }}
+          LUMA_KEY_ALIAS: ${{ secrets.LUMA_KEY_ALIAS }}
+          LUMA_KEY_PASSWORD: ${{ secrets.LUMA_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          missing=0
+          for name in LUMA_KEYSTORE_BASE64 LUMA_KEYSTORE_PASSWORD LUMA_KEY_ALIAS LUMA_KEY_PASSWORD; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing repository secret: $name"
+              missing=1
+            fi
+          done
+          if [[ "$missing" != 0 ]]; then exit 1; fi
+          echo 'All four signing secrets are present.'
+          umask 077
+          keyfile="$RUNNER_TEMP/luma-signing.p12"
+          if ! printf '%s' "$LUMA_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$keyfile" 2>/dev/null; then
+            echo '::error::LUMA_KEYSTORE_BASE64 is invalid Base64.'
+            exit 1
+          fi
+          if [[ ! -s "$keyfile" ]]; then
+            echo '::error::LUMA_KEYSTORE_BASE64 decoded to an empty file.'
+            exit 1
+          fi
+          echo 'Base64 decoded successfully.'
+          if ! keytool -list -storetype PKCS12 -keystore "$keyfile" -storepass:env LUMA_KEYSTORE_PASSWORD >/dev/null 2>&1; then
+            echo '::error::Cannot open PKCS12 keystore. Check LUMA_KEYSTORE_PASSWORD and the original key.'
+            exit 1
+          fi
+          echo 'Keystore opened successfully.'
+          if ! keytool -list -storetype PKCS12 -keystore "$keyfile" -storepass:env LUMA_KEYSTORE_PASSWORD -alias "$LUMA_KEY_ALIAS" >/dev/null 2>&1; then
+            echo '::error::LUMA_KEY_ALIAS was not found in this keystore.'
+            exit 1
+          fi
+          echo 'Signing alias found.'
+          if [[ "$LUMA_KEY_PASSWORD" != "$LUMA_KEYSTORE_PASSWORD" ]]; then
+            echo '::error::LUMA_KEY_PASSWORD must match LUMA_KEYSTORE_PASSWORD for the original PKCS12 key.'
+            exit 1
+          fi
+          if ! keytool -certreq -storetype PKCS12 -keystore "$keyfile" -storepass:env LUMA_KEYSTORE_PASSWORD -keypass:env LUMA_KEY_PASSWORD -alias "$LUMA_KEY_ALIAS" >/dev/null 2>&1; then
+            echo '::error::Private signing key could not be accessed.'
+            exit 1
+          fi
+          keytool -exportcert -storetype PKCS12 -keystore "$keyfile" -storepass:env LUMA_KEYSTORE_PASSWORD -alias "$LUMA_KEY_ALIAS" | sha256sum | cut -d' ' -f1 > "$RUNNER_TEMP/luma-cert.sha256"
+          echo "LUMA_KEYSTORE_PATH=$keyfile" >> "$GITHUB_ENV"
+          echo 'Permanent signing key verified.'
+          if [ "$ORG_GRADLE_PROJECT_lumaDrive" = true ]; then
+            fingerprint=$(keytool -exportcert -storetype PKCS12 -keystore "$keyfile" -storepass:env LUMA_KEYSTORE_PASSWORD -alias "$LUMA_KEY_ALIAS" | openssl dgst -sha1 -c | awk '{print toupper($NF)}')
+            echo "Drive OAuth · Android package org.lumagallery.app · signing certificate SHA-1 $fingerprint" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Offline build · no direct Google Drive access" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Test and compile
+        env:
+          LUMA_EDITION: ${{ inputs.edition || 'Full' }}
+          LUMA_ABI: ${{ inputs.architecture || 'arm64-v8a' }}
+          LUMA_KEYSTORE_PASSWORD: ${{ secrets.LUMA_KEYSTORE_PASSWORD }}
+          LUMA_KEY_ALIAS: ${{ secrets.LUMA_KEY_ALIAS }}
+          LUMA_KEY_PASSWORD: ${{ secrets.LUMA_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          cd "$LUMA_PROJECT"
+          studio=true
+          if [ "$LUMA_EDITION" = Gallery-only ]; then studio=false; fi
+          echo "Edition $LUMA_EDITION · $LUMA_ABI" >> "$GITHUB_STEP_SUMMARY"
+          gradle --no-daemon --stacktrace --max-workers=1 -Dorg.gradle.parallel=false '-Dorg.gradle.jvmargs=-Xmx6g -Dfile.encoding=UTF-8' "-PlumaAbi=$LUMA_ABI" "-PlumaEditor=$studio"  :app:testReleaseUnitTest :app:assembleRelease
+          mkdir -p "$RUNNER_TEMP/output"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B034-$LUMA_EDITION-$LUMA_ABI.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B034-$LUMA_EDITION-$LUMA_ABI.apk" | tee "$RUNNER_TEMP/output/SIGNING-CERTIFICATE.txt"
+          expected="$(cat "$RUNNER_TEMP/luma-cert.sha256")"
+          actual="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/output/SIGNING-CERTIFICATE.txt" | tr 'A-F' 'a-f')"
+          test -n "$actual" && test "$expected" = "$actual" || { echo '::error::APK certificate does not match the permanent signing key'; exit 1; }
+          cd "$RUNNER_TEMP/output"
+          test -s "LumaGallery_V0.1.0_B034-$LUMA_EDITION-$LUMA_ABI.apk"
+          sha256sum LumaGallery_V0.1.0_B034-$LUMA_EDITION-$LUMA_ABI.apk > SHA256SUMS.txt
+
+      - name: Remove temporary signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/luma-signing.p12"
+
+      - name: Upload APK
+        id: apk
+        uses: actions/upload-artifact@v4
+        with:
+          name: LumaGallery-V0.1.0-B034-${{ inputs.edition || 'Full' }}-${{ inputs.architecture || 'arm64-v8a' }}
+          path: |
+            ${{ runner.temp }}/output/*.apk
+            ${{ runner.temp }}/output/SHA256SUMS.txt
+            ${{ runner.temp }}/output/SIGNING-CERTIFICATE.txt
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Download signed app
+        env:
+          URL: ${{ steps.apk.outputs.artifact-url }}
+          ID: ${{ steps.apk.outputs.artifact-id }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$URL" || ! "$ID" =~ ^[0-9]+$ ]]; then
+            echo "::error::No APK download receipt returned by GitHub."
+            exit 1
+          fi
+          echo "## [Download Luma Gallery B034 APK (ZIP)]($URL)" >> "$GITHUB_STEP_SUMMARY"
+          echo "Extract the ZIP and open the APK to install the update." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Luma-unit-test-results
+          path: |
+            ${{ runner.temp }}/luma/app/build/test-results/testReleaseUnitTest/
+            ${{ runner.temp }}/luma/app/build/test-results/testDebugUnitTest/
+            ${{ runner.temp }}/luma/app/build/reports/tests/testDebugUnitTest/
+          if-no-files-found: ignore
+
+      - name: Summarize UI tests
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, xml.etree.ElementTree as ET
+          reports = pathlib.Path(os.environ["RUNNER_TEMP"], "luma/app/build/test-results/testDebugUnitTest")
+          suites = [ET.parse(path).getroot() for path in sorted(reports.glob("TEST-*.xml"))]
+          if not suites:
+              print("No UI test reports were produced. Check the first failed build step.")
+              raise SystemExit(0)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+              print("## B034 UI checks", file=out)
+              print("| Test group | Run | Failed | Skipped |\n|---|---:|---:|---:|", file=out)
+              failures = []
+              for suite in suites:
+                  name = suite.get("name", "").split(".")[-1]
+                  failed = int(suite.get("failures", 0)) + int(suite.get("errors", 0))
+                  print(f"| {name} | {suite.get('tests')} | {failed} | {suite.get('skipped', 0)} |", file=out)
+                  for case in suite.findall("testcase"):
+                      for error in case.findall("failure") + case.findall("error"):
+                          failures.append((name, case.get("name"), error))
+              if failures:
+                  print("\n### Failure details by group\n", file=out)
+                  seen = set()
+                  for name, test, error in failures:
+                      if name in seen:
+                          continue
+                      seen.add(name)
+                      message = error.get("message") or error.text or error.get("type","")
+                      print(f"**{name} / {test}**\n\n```text\n{message[:1700]}\n```\n", file=out)
+                  print("Full reports are in the Luma-unit-test-results artifact.", file=out)
+          PY
+
+# END B034
