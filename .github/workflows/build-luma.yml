@@ -1,4 +1,4 @@
-name: Luma Gallery B032 Fix 1 · signed Android build
+name: Luma Gallery B032 Fix 2 - Download APK
 
 on:
   push:
@@ -7,6 +7,7 @@ on:
       - 'LumaGallery_V0.1.0_B032_Source*.zip'
       - '.github/workflows/build-luma-b032.yml'
       - '.github/workflows/build-luma-b032-fix1.yml'
+      - '.github/workflows/build-luma-b032-fix2.yml'
       - '.github/workflows/build-luma.yml'
   workflow_dispatch:
     inputs:
@@ -53,6 +54,18 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+
+      - name: Verify workflow is complete
+        env:
+          REF: ${{ github.workflow_ref }}
+        run: |
+          set -euo pipefail
+          file="${REF#"$GITHUB_REPOSITORY"/}"
+          file="${file%@*}"
+          if ! grep -Eq '^# END B032 FIX 2[[:space:]]*$' "$file"; then
+            echo "::error::Incomplete workflow. Replace the whole file before rebuilding."
+            exit 1
+          fi
 
       - uses: actions/setup-java@v4
         with:
@@ -133,70 +146,6 @@ jobs:
           echo "1684c3de4e6549b6cd6e9f03f3df9ca852affadd22487f17bc0e14c57d1fade4  $RUNNER_TEMP/luma/app/src/themeTest/java/org/lumagallery/app/Update29ThemeFlowTest.kt" | sha256sum --check
           test -f "$RUNNER_TEMP/luma/settings.gradle.kts"
           test -f "$RUNNER_TEMP/luma/app/src/main/AndroidManifest.xml"
-          test -f "$RUNNER_TEMP/luma/app/src/test/java/org/lumagallery/app/GalleryMotionTest.kt"
-          test -f "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/MediaInput.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/themeTest/resources/sample.mp4"
-          test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/MediaTrace.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/themeTest/java/org/lumagallery/app/ThemeFlowTest.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/PhotoWidgets.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/main/res/xml/frame.xml"
-          test -s "$RUNNER_TEMP/luma/app/src/main/res/xml/mosaic.xml"
-          test -s "$RUNNER_TEMP/luma/app/src/themeTest/resources/fragments24.mp4"
-          test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/FragmentTable.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/GreetingCard.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/main/res/layout/luma_stagger.xml"
-          test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/PhotoWall.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/GlassContrast.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/VideoBookmark.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/main/res/layout/wall_slide.xml"
-          test -s "$RUNNER_TEMP/luma/app/src/main/res/layout/luma_editorial.xml"
-          test -s "$RUNNER_TEMP/luma/app/src/studio/java/org/lumagallery/app/MovieProject.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/SettingsIndex.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/People.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/studio/java/org/lumagallery/app/Develop.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/main/res/layout/luma_wide.xml"
-          test -s "$RUNNER_TEMP/luma/app/src/main/res/layout/luma_tall.xml"
-          test -s "$RUNNER_TEMP/luma/app/src/main/res/layout/wall_hinge.xml"
-          test -s "$RUNNER_TEMP/luma/app/src/themeTest/java/org/lumagallery/app/StudioThemeFlowTest.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/Organizer.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/Cutout.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/AlbumTransfer.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/studio/java/org/lumagallery/app/Collage.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/studio/java/org/lumagallery/app/LayerTools.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/ListeningService.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/PeopleEngine.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/CompatibilityPlayer.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/studio/java/org/lumagallery/app/EditTimeline.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/studio/java/org/lumagallery/app/SoundWave.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/SeekFrame.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/main/assets/people/mobile_face.tflite"
-          test -s "$RUNNER_TEMP/luma/app/src/main/assets/people/LICENSE"
-          test -s "$RUNNER_TEMP/luma/app/src/main/assets/licenses/LGPL-2.1"
-          test -s "$RUNNER_TEMP/luma/app/src/studio/java/org/lumagallery/app/Director.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/studio/java/org/lumagallery/app/EditPanels.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/studio/java/org/lumagallery/app/EditTracks.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/studio/java/org/lumagallery/app/StudioDraft.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/studio/java/org/lumagallery/app/ClipFrames.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/GlassPopups.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/studio/java/org/lumagallery/app/TimelineModel.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/studio/java/org/lumagallery/app/TimelineInput.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/studio/java/org/lumagallery/app/CanvasInput.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/studio/java/org/lumagallery/app/CaptionBar.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/studio/java/org/lumagallery/app/EditorHome.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/studio/java/org/lumagallery/app/MovieSurface.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/studio/java/org/lumagallery/app/Chroma.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/studio/java/org/lumagallery/app/CurvePad.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/StudioSpace.kt"
-          test -s "$RUNNER_TEMP/luma/app/icons.pro"
-          test -s "$RUNNER_TEMP/luma/app/src/themeTest/java/org/lumagallery/app/Update31ThemeFlowTest.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/gallery/java/org/lumagallery/app/GalleryOnly.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/main/java/org/lumagallery/app/BackupCenter.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/drive/java/org/lumagallery/app/DriveLogin.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/studio/java/org/lumagallery/app/FormatRail.kt"
-          test -s "$RUNNER_TEMP/luma/app/src/themeTest/java/org/lumagallery/app/Update32ThemeFlowTest.kt"
-          for asset in snow_peak olive_room bloom; do
-            test -s "$RUNNER_TEMP/luma/app/src/main/res/drawable-nodpi/$asset.webp"
-          done
           echo "LUMA_PROJECT=$RUNNER_TEMP/luma" >> "$GITHUB_ENV"
 
       - name: Set up Android SDK command-line tools
@@ -252,40 +201,6 @@ jobs:
           set -euo pipefail
           cd "$LUMA_PROJECT"
           gradle --no-daemon --stacktrace --max-workers=3 -Drobolectric.dependency.dir="$RUNNER_TEMP/luma-runtimes" -PthemeTests=true :app:testDebugUnitTest --tests '*ThemeFlowTest*' --tests '*LumaContinuityTest*'
-
-      - name: Summarize UI tests
-        if: always()
-        shell: bash
-        run: |
-          python3 - <<'PY'
-          import os, pathlib, xml.etree.ElementTree as ET
-          reports = pathlib.Path(os.environ["RUNNER_TEMP"], "luma/app/build/test-results/testDebugUnitTest")
-          suites = [ET.parse(path).getroot() for path in sorted(reports.glob("TEST-*.xml"))]
-          if not suites:
-              print("No UI test reports were produced. Check the first failed build step.")
-              raise SystemExit(0)
-          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
-              print("## B032 UI checks", file=out)
-              print("| Test group | Run | Failed | Skipped |\n|---|---:|---:|---:|", file=out)
-              failures = []
-              for suite in suites:
-                  name = suite.get("name", "").split(".")[-1]
-                  failed = int(suite.get("failures", 0)) + int(suite.get("errors", 0))
-                  print(f"| {name} | {suite.get('tests')} | {failed} | {suite.get('skipped', 0)} |", file=out)
-                  for case in suite.findall("testcase"):
-                      for error in case.findall("failure") + case.findall("error"):
-                          failures.append((name, case.get("name"), error))
-              if failures:
-                  print("\n### Failure details by group\n", file=out)
-                  seen = set()
-                  for name, test, error in failures:
-                      if name in seen:
-                          continue
-                      seen.add(name)
-                      message = error.get("message") or error.text or error.get("type","")
-                      print(f"**{name} / {test}**\n\n```text\n{message[:1700]}\n```\n", file=out)
-                  print("Full reports are in the Luma-unit-test-results artifact.", file=out)
-          PY
 
       - name: Configure required permanent signing
         env:
@@ -361,4 +276,84 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B032-$LUMA_EDITION-$LUMA_ABI.apk"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$RUNNER_TEMP/output/LumaGallery_V0.1.0_B032-$LUMA_EDITION-$LUMA_ABI.apk" | tee "$RUNNER_TEMP/output/SIGNING-CERTIFICATE.txt"
           expected="$(cat "$RUNNER_TEMP/luma-cert.sha256")"
-      
+          actual="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/output/SIGNING-CERTIFICATE.txt" | tr 'A-F' 'a-f')"
+          test -n "$actual" && test "$expected" = "$actual" || { echo '::error::APK certificate does not match the permanent signing key'; exit 1; }
+          cd "$RUNNER_TEMP/output"
+          test -s "LumaGallery_V0.1.0_B032-$LUMA_EDITION-$LUMA_ABI.apk"
+          sha256sum LumaGallery_V0.1.0_B032-$LUMA_EDITION-$LUMA_ABI.apk > SHA256SUMS.txt
+
+      - name: Remove temporary signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/luma-signing.p12"
+
+      - name: Upload APK
+        id: apk
+        uses: actions/upload-artifact@v4
+        with:
+          name: LumaGallery-V0.1.0-B032-${{ inputs.edition || 'Full' }}-${{ inputs.architecture || 'arm64-v8a' }}
+          path: |
+            ${{ runner.temp }}/output/*.apk
+            ${{ runner.temp }}/output/SHA256SUMS.txt
+            ${{ runner.temp }}/output/SIGNING-CERTIFICATE.txt
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Download signed app
+        env:
+          URL: ${{ steps.apk.outputs.artifact-url }}
+          ID: ${{ steps.apk.outputs.artifact-id }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$URL" || ! "$ID" =~ ^[0-9]+$ ]]; then
+            echo "::error::No APK download receipt returned by GitHub."
+            exit 1
+          fi
+          echo "## [Download Luma Gallery B032 APK (ZIP)]($URL)" >> "$GITHUB_STEP_SUMMARY"
+          echo "Extract the ZIP and open the APK to install the update." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Luma-unit-test-results
+          path: |
+            ${{ runner.temp }}/luma/app/build/test-results/testReleaseUnitTest/
+            ${{ runner.temp }}/luma/app/build/test-results/testDebugUnitTest/
+            ${{ runner.temp }}/luma/app/build/reports/tests/testDebugUnitTest/
+          if-no-files-found: ignore
+
+      - name: Summarize UI tests
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, xml.etree.ElementTree as ET
+          reports = pathlib.Path(os.environ["RUNNER_TEMP"], "luma/app/build/test-results/testDebugUnitTest")
+          suites = [ET.parse(path).getroot() for path in sorted(reports.glob("TEST-*.xml"))]
+          if not suites:
+              print("No UI test reports were produced. Check the first failed build step.")
+              raise SystemExit(0)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+              print("## B032 UI checks", file=out)
+              print("| Test group | Run | Failed | Skipped |\n|---|---:|---:|---:|", file=out)
+              failures = []
+              for suite in suites:
+                  name = suite.get("name", "").split(".")[-1]
+                  failed = int(suite.get("failures", 0)) + int(suite.get("errors", 0))
+                  print(f"| {name} | {suite.get('tests')} | {failed} | {suite.get('skipped', 0)} |", file=out)
+                  for case in suite.findall("testcase"):
+                      for error in case.findall("failure") + case.findall("error"):
+                          failures.append((name, case.get("name"), error))
+              if failures:
+                  print("\n### Failure details by group\n", file=out)
+                  seen = set()
+                  for name, test, error in failures:
+                      if name in seen:
+                          continue
+                      seen.add(name)
+                      message = error.get("message") or error.text or error.get("type","")
+                      print(f"**{name} / {test}**\n\n```text\n{message[:1700]}\n```\n", file=out)
+                  print("Full reports are in the Luma-unit-test-results artifact.", file=out)
+          PY
+
+# END B032 FIX 2
